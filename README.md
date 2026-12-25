@@ -1,29 +1,68 @@
-# AGY Prism Theme 2.0
+# AGY Prism 3.0
 
 [![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![CI](https://img.shields.io/badge/CI-Windows%20%7C%20macOS%20%7C%20Linux-2dd4bf.svg)](.github/workflows/ci.yml)
 
-Cross-platform adaptive theme engine, Studio 2.0 UI, authenticated local video/GIF wallpaper server, Companion System 2.0 (OFF by default), and diagnostics CLI for **Antigravity**. Zero runtime dependencies (single native Rust CLI + silent daemon). Does **not** modify `app.asar` or the Windows Registry.
+Cross-platform **Adaptive Visual Ecosystem** for **Google Antigravity** — featuring **Command Center 3.0**, 5 portable Visual Profiles, `ECO / BALANCED / QUALITY` performance modes, deterministic event-driven Automation (`TRIGGER → CONDITION → ACTION`), authenticated local video/GIF wallpaper server, Companion System 2.0 (OFF by default), and a persistent native Antigravity sidecar plugin. Does **not** modify `app.asar` or the Windows Registry.
 
-## Screenshots
+---
 
-### Studio 2.0 — Dark Mode (`Prism Aurora`)
-![AGY Prism Studio 2.0 Dark Mode](docs/images/studio-dark.png)
+## Live Screenshots (Captured Inside Antigravity Desktop)
 
-### Studio 2.0 — Light Mode (`Prism Frost`)
-![AGY Prism Studio 2.0 Light Mode](docs/images/studio-light.png)
+### Command Center 3.0 — Dashboard & Native Sidebar Entry (`Prism Studio` below `Powertools`)
+![AGY Prism Command Center 3.0 Live Dashboard](docs/images/live-command-center-3.png)
 
-### Companion System 2.0 — Characters & Pixel Art (OFF by default)
+### Visual Profiles (`Obsidian Focus`, `Aurora Creative`, `Frost Minimal`, `Crimson Gaming`, `Sakura Calm`)
+![AGY Prism 3.0 Visual Profiles Tab](docs/images/live-profiles-tab.png)
+
+### Automation Engine (`TRIGGER → CONDITION → ACTION`)
+![AGY Prism 3.0 Automation Tab](docs/images/live-automation-tab.png)
+
+### Studio Previews & Companion Showcase
+![AGY Prism Studio Dark Mode](docs/images/studio-dark.png)
+![AGY Prism Studio Light Mode](docs/images/studio-light.png)
 ![Companion System 2.0 Showcase](docs/images/companions-showcase.png)
 
-## Key Features
-- **Adaptive Theme Engine:** 7 built-in presets (`Prism Adaptive`, `Prism Obsidian`, `Prism Aurora`, `Prism Amber`, `Prism Linen`, `Prism Frost`, `Prism Sakura`), host dark/light sync, AI model accent detection, HEX/RGB/HSL math, WCAG contrast guard (`>= 4.5:1`).
-- **Studio 2.0** (`Ctrl+Shift+T` / `Cmd+Shift+T` or sidebar **Prism Studio**): Live color editor, Undo/Redo, custom preset saving, JSON import/export, glow/glass/dimming sliders, GIF/image/video wallpaper library, parallax + ambient motion + FPS cap.
-- **Companion System 2.0 (OFF by default):** Expandable `register()` API, finite-state machine (`idle`, `thinking`, `working`, `done`, `error`), drag-and-drop position persistence, scale & opacity sliders.
-- **Security & Recovery:** `X-Prism-Token` auth, loopback-only HTTP/WS, origin check, percent-decoded traversal guard, magic-byte upload checks, config schema v2 with `.bak` backup & `restore`, structured JSONL logs, `doctor --json`, `verify-install`, `export-diag`.
-- **Official Theme Plugin (`plugin/`):** Zero-daemon JSON + SVG themes compatible with `~/.gemini/config/plugins/`.
+---
 
-## Build, Install & Verify
+## What's New in 3.0
+- **Prism Command Center 3.0 (`engine/studio.js`):** 9 real, functional tabs — `Dashboard`, `Themes`, `Profiles`, `Color & Glass`, `Wallpaper`, `Companions`, `Automation`, `Performance`, `System`. Full keyboard support (`Ctrl+Shift+T` / `Cmd+Shift+T`, `Escape`, `Ctrl+Z` / `Ctrl+Shift+Z`), ARIA tab roles, and clean listener teardown.
+- **Persistent Native Sidecar Plugin (`plugin/sidecars/prism-studio/`):** Registers `Prism Studio` right beside `Powertools` using Antigravity's official `SIDECAR_UI_ENTRYPOINT_AUX_PANE` mechanism (`restart_policy: "always"`). Survives restarts without needing a Rust daemon.
+- **Visual Profiles & Performance Modes (`engine/profiles.js`):**
+  - 5 built-in portable profiles: `Obsidian Focus`, `Aurora Creative`, `Frost Minimal`, `Crimson Gaming`, `Sakura Calm`.
+  - 3 resource-aware modes: `ECO` (max 20 FPS, static wallpaper, blur cap 10px), `BALANCED` (max 30 FPS, blur cap 18px), `QUALITY` (max 60 FPS, blur cap 28px).
+  - Strict local package manifest validator (`validatePackage`) — rejects `script`/`code`/`eval` and traversal paths.
+- **Deterministic Intelligence & Automation (`engine/intelligence.js`):**
+  - Event-driven `TRIGGER → CONDITION → ACTION` engine with priority sorting, conflict resolution, overnight time windows (e.g., `22:00–06:00`), and bounded execution history (max 50).
+  - Zero busy polling, zero LLM dependency, never reads private prompts or conversations.
+- **Unified Schema v3 (`src/config.rs`, `engine/core.js`):** Automatic backward-compatible migration from v1/v2 (`agy_prism_config_v2`), strict numeric clamping, `.bak` backup, and `restore`.
+- **Hardened Security (`src/media.rs`, `src/ws.rs`):** Loopback-only HTTP/WS, `Host` DNS-rebinding guard, `Origin` check (rejecting `null`), OS-CSPRNG `X-Prism-Token` (`SystemFunction036` / `/dev/urandom`), magic-byte upload validation, hardened SVG XSS sanitizer, `Sec-WebSocket-Accept` handshake check, and `16 MB` WS frame cap.
+
+---
+
+## Quick Start
+
+### 1. Persistent Antigravity Sidecar Plugin (Recommended, No Rust Required)
+```powershell
+# Build JS bundle & sync into plugin/sidecars/prism-studio/dist/
+node scripts/build-payload.mjs
+
+# Install plugin into Antigravity (Windows)
+Copy-Item -Recurse -Force plugin "$env:USERPROFILE\.gemini\config\plugins\agy-prism-themes"
+```
+Restart Antigravity Desktop once. **Prism Studio** will remain permanently in the left sidebar beside **Powertools**.
+
+### 2. Standalone Browser Menu or Live CDP Injection (No Restart)
+```bash
+# Build dist/theme-payload.js & dist/studio-menu.html
+node scripts/build-payload.mjs
+
+# Option A: Open dist/studio-menu.html directly in any browser
+# Option B: Inject live into running Antigravity Desktop via CDP
+node scripts/inject-live.mjs --open-menu
+```
+
+### 3. Native Rust CLI & Daemon (Optional — for Local Video Wallpaper Server)
 ```powershell
 # Windows
 .\agy-prism.bat install
@@ -33,32 +72,25 @@ Cross-platform adaptive theme engine, Studio 2.0 UI, authenticated local video/G
 # macOS / Linux
 bash scripts/install-unix.sh install
 ```
-```bash
-# No-Rust quick start: build JS payload & standalone Studio menu
-node scripts/build-payload.mjs
-# Open dist/studio-menu.html in browser, or inject live into running Antigravity Desktop (CDP):
-node scripts/inject-live.mjs --open-menu
-```
-```powershell
-# Official zero-daemon theme plugin (Windows)
-Copy-Item -Recurse plugin "$env:USERPROFILE\.gemini\config\plugins\agy-prism-themes"
-```
-```bash
-# Tests
-node --test tests/engine.test.mjs
-cargo fmt --check
-cargo clippy --all-targets --all-features -- -D warnings
-cargo test --all-targets
-cargo build --release
-```
 
-## Live Verification Snapshot
-- **JS unit & invariant tests:** `PASS` (`11/11`, `node --test tests/engine.test.mjs`).
-- **Standalone payload build:** `PASS` (`93,561 bytes`, 7 themes, `:has=0`, `liveBlur=0`).
-- **Live Antigravity Desktop CDP injection (`Windows 11`):** `PASS` (`themeActive=true`, `studioModalOpen=true`, `shellFound=true`, `composerFound=true`, `hasCount=0`, `liveBlur=false`, `companionActive=false`).
-- **Known issue:** Sidebar trigger button selector (`aside, nav[aria-label], [data-testid="sidebar"]`) did not match the current Antigravity Desktop build (`sidebarFound=false`); reopen Studio anytime with **`Ctrl+Shift+T`** (`Cmd+Shift+T` on macOS).
+---
+
+## Verification & Live Status
+
+| Check | Result | Evidence |
+| :--- | :--- | :--- |
+| JS syntax (`engine/*.js` + sidecar `main.mjs`) | **`PASS`** | `node --check` exits `0` |
+| JS unit & invariant tests | **`PASS`** | `14/14` passing (`node --test tests/engine.test.mjs`) |
+| Standalone bundle & guards | **`PASS`** | `119,043 bytes`, 7 themes, `:has=0`, `liveBlur=0` |
+| Sidecar HTTP smoke test | **`PASS`** | `GET /health` → `200`, `GET /` → `200` (`123,917 bytes`) |
+| Live Antigravity Desktop (Windows 11) | **`PASS`** | `themeActive=true`, `sidebarFound=true`, `studioTriggerFound=true`, `shellFound=true`, `composerFound=true`, `contrast=20.14:1` |
+| Rust compile / `cargo test` | **`BLOCKED` locally** | Missing MSVC `link.exe` on current Windows host (CI matrix runs on GitHub Actions) |
+| macOS / Linux runtime | **`NOT TESTED`** | Pending verification on native hosts |
+
+---
 
 ## Documentation
+- [AGENTS.md](AGENTS.md)
 - [ARCHITECTURE.md](ARCHITECTURE.md)
 - [SECURITY.md](SECURITY.md)
 - [CHANGELOG.md](CHANGELOG.md)
