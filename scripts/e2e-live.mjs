@@ -45,13 +45,13 @@ ws.addEventListener('message', (ev) => {
   } catch {}
 });
 
-function rpc(method, params = {}) {
+function rpc(method, params = {}, timeoutMs = 10000) {
   const id = nextId++;
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       ws.removeEventListener('message', onMsg);
       reject(new Error(`CDP timeout on ${method}`));
-    }, 8000);
+    }, timeoutMs);
     const onMsg = (ev) => {
       const m = JSON.parse(String(ev.data));
       if (m.id !== id) return;
@@ -79,11 +79,15 @@ if (takeShots) fs.mkdirSync(shotsDir, { recursive: true });
 
 async function capture(name) {
   if (!takeShots) return;
-  await new Promise((r) => setTimeout(r, 180));
-  const res = await rpc('Page.captureScreenshot', { format: 'png' });
-  const file = path.join(shotsDir, name);
-  fs.writeFileSync(file, Buffer.from(res.data, 'base64'));
-  console.log(`  SHOT -> ${path.relative(root, file)}`);
+  try {
+    await new Promise((r) => setTimeout(r, 250));
+    const res = await rpc('Page.captureScreenshot', { format: 'png' }, 10000);
+    const file = path.join(shotsDir, name);
+    fs.writeFileSync(file, Buffer.from(res.data, 'base64'));
+    console.log(`  SHOT -> ${path.relative(root, file)}`);
+  } catch (err) {
+    console.log(`  SHOT_SKIP (${name}): ${err.message}`);
+  }
 }
 
 async function openTab(label) {
