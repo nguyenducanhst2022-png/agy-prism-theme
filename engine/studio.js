@@ -216,7 +216,7 @@
 
     const header = document.createElement('div');
     header.className = 'ps-header';
-    header.innerHTML = `<div class="ps-title"><span class="ps-dot"></span><span>AGY Prism Command Center 3.0</span></div>`;
+    header.innerHTML = `<div class="ps-title"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true"><polygon points="12,3 4,20 12,16.5" fill="var(--prism-primary,#818cf8)" opacity="0.95"/><polygon points="12,3 12,16.5 20,20" fill="var(--prism-secondary,#2dd4bf)" opacity="0.88"/><polygon points="4,20 12,16.5 20,20" fill="#e2e8f0" opacity="0.45"/><polygon points="12,3 4,20 20,20" stroke="#f8fafc" stroke-opacity="0.75" stroke-width="1.2" stroke-linejoin="round"/></svg><span>AGY Prism Command Center 3.0</span></div>`;
     const actions = document.createElement('div');
     actions.className = 'ps-actions';
     const undoBtn = document.createElement('button');

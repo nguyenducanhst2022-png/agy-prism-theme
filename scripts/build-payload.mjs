@@ -31,13 +31,17 @@ fs.mkdirSync(distDir, { recursive: true });
 const payloadPath = path.join(distDir, 'theme-payload.js');
 fs.writeFileSync(payloadPath, bundle, 'utf8');
 
+const logoSvg = fs.readFileSync(path.join(root, 'plugin', 'assets', 'prism-logo.svg'), 'utf8');
+const faviconUri = `data:image/svg+xml;base64,${Buffer.from(logoSvg).toString('base64')}`;
+
 const safeBundle = bundle.replace(/<\/script/gi, '<\\/script');
 const html = `<!doctype html>
 <html lang="vi">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>AGY Prism Studio 2.0 — Menu Tùy Chỉnh</title>
+  <link rel="icon" type="image/svg+xml" href="${faviconUri}" />
+  <title>AGY Prism Studio 3.0 — Menu Tùy Chỉnh</title>
   <style>
     :root { --background: #0d111c; --foreground: #f1f5f9; }
     * { box-sizing: border-box; }

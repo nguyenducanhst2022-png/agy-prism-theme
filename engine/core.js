@@ -523,7 +523,7 @@
     const btn = document.createElement('button');
     btn.id = SIDEBAR_BTN_ID;
     btn.type = 'button';
-    btn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3L3 19h18L12 3z"/><path d="M12 3v16"/><path d="M7.5 11.5L16.5 11.5"/></svg><span>Prism Studio</span>`;
+    btn.innerHTML = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true"><polygon points="12,3 4,20 12,16.5" fill="var(--prism-primary,#818cf8)" opacity="0.9"/><polygon points="12,3 12,16.5 20,20" fill="var(--prism-secondary,#2dd4bf)" opacity="0.85"/><polygon points="4,20 12,16.5 20,20" fill="#e2e8f0" opacity="0.45"/><polygon points="12,3 4,20 20,20" stroke="#f8fafc" stroke-opacity="0.7" stroke-width="1.2" stroke-linejoin="round"/></svg><span>Prism Studio</span>`;
     btn.title = 'Open AGY Prism Theme Studio (Ctrl+Shift+T)';
     btn.setAttribute('aria-label', 'Prism Studio');
     btn.addEventListener('click', () => openStudio());
