@@ -5,6 +5,8 @@ const root = path.resolve(import.meta.dirname, '..');
 const themesRaw = fs.readFileSync(path.join(root, 'themes', 'themes.json'), 'utf8');
 const themes = JSON.parse(themesRaw);
 const colorMath = fs.readFileSync(path.join(root, 'engine', 'color-math.js'), 'utf8');
+const profiles = fs.readFileSync(path.join(root, 'engine', 'profiles.js'), 'utf8');
+const intelligence = fs.readFileSync(path.join(root, 'engine', 'intelligence.js'), 'utf8');
 const companions = fs.readFileSync(path.join(root, 'engine', 'companions.js'), 'utf8');
 const studio = fs.readFileSync(path.join(root, 'engine', 'studio.js'), 'utf8');
 const core = fs.readFileSync(path.join(root, 'engine', 'core.js'), 'utf8');
@@ -14,7 +16,7 @@ const corePatched = core
   .replace('/*__THEMES_PLACEHOLDER__*/{}', JSON.stringify(themes))
   .replace('/*__BUILD_VER_PLACEHOLDER__*/"dev"', JSON.stringify(buildVer));
 
-const bundle = `// AGY Prism Theme payload (${buildVer})\n${colorMath}\n${companions}\n${studio}\n${corePatched}\n`;
+const bundle = `// AGY Prism Theme 3.0 payload (${buildVer})\n${colorMath}\n${profiles}\n${intelligence}\n${companions}\n${studio}\n${corePatched}\n`;
 
 const hasCount = (bundle.match(/:has\(/g) || []).length;
 const liveBlur = bundle

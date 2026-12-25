@@ -14,9 +14,11 @@
 
 2. **JavaScript Runtime (`engine/`)**
    - `color-math.js`: Pure HEX/RGB/HSL conversion, relative luminance, WCAG contrast ratio, and ink readability helper (shared with Node unit tests).
+   - `profiles.js`: 5 built-in Visual Profiles, `ECO` / `BALANCED` / `QUALITY` performance mode caps, and safe local package manifest validator.
+   - `intelligence.js`: Deterministic event-driven `TRIGGER → CONDITION → ACTION` rule engine with priority, conflict resolution, overnight time windows, and bounded execution history.
    - `companions.js`: Expandable sprite registry, finite-state machine (`idle`, `thinking`, `working`, `done`, `error`), drag-and-drop coordinates, scale/opacity, OFF by default.
-   - `studio.js`: Modal Studio 2.0 with Undo/Redo, HEX/RGB/HSL live color editor, custom preset saving, wallpaper parallax/ambient controls, companion controls, and config import/export.
-   - `core.js`: Host CSS variable & active AI model accent detection, pre-baked offscreen canvas glass, GIF/Image/Video wallpaper layer, split-browser `evenodd` hole cutout, teardown cleanup.
+   - `studio.js`: **Command Center 3.0** modal (`Dashboard`, `Themes`, `Profiles`, `Color & Glass`, `Wallpaper`, `Companions`, `Automation`, `Performance`, `System`) with Undo/Redo, live color editor, validated package import, and full listener cleanup.
+   - `core.js`: Unified Prism Core v3 config authority, host CSS variable & active AI model accent detection, pre-baked offscreen canvas glass, native Powertools-style sidebar button, visibility-aware media pause, and teardown cleanup.
 
 3. **Official Theme Plugin (`plugin/`)**
    - Standalone JSON + SVG themes compatible with `~/.gemini/config/plugins/`.

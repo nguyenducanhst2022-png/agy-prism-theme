@@ -77,6 +77,8 @@ test('all themes.json presets meet WCAG >= 4.5:1 text contrast on base surface',
 
 test('core.js sanitizeConfig clamps ranges and rejects invalid values', () => {
   const colorCode = fs.readFileSync(path.join(root, 'engine', 'color-math.js'), 'utf8');
+  const profilesCode = fs.readFileSync(path.join(root, 'engine', 'profiles.js'), 'utf8');
+  const intelCode = fs.readFileSync(path.join(root, 'engine', 'intelligence.js'), 'utf8');
   const coreCode = fs.readFileSync(path.join(root, 'engine', 'core.js'), 'utf8')
     .replace('/*__THEMES_PLACEHOLDER__*/{}', fs.readFileSync(path.join(root, 'themes', 'themes.json'), 'utf8'));
   const noop = () => {};
@@ -104,9 +106,12 @@ test('core.js sanitizeConfig clamps ranges and rejects invalid values', () => {
     requestAnimationFrame: () => 0, cancelAnimationFrame: noop
   };
   sandbox.window.document = sandbox.document;
-  vm.runInNewContext(colorCode + '\n' + coreCode, sandbox);
+  vm.runInNewContext(colorCode + '\n' + profilesCode + '\n' + intelCode + '\n' + coreCode, sandbox);
   const cleaned = sandbox.window.__AGY_PRISM__.sanitizeConfig({
     theme: 'NonExistent',
+    performanceMode: 'ultra-bogus',
+    intelligenceEnabled: 1,
+    automationRules: [{ id: 'bad' }],
     glowStrength: 99,
     glassAlpha: -5,
     glassBlur: 500,
@@ -117,8 +122,11 @@ test('core.js sanitizeConfig clamps ranges and rejects invalid values', () => {
     customPresets: ['bad'],
     companion: { enabled: 1, id: 'mochi-cat', scale: 9, opacity: 0.01, x: NaN, y: 120 }
   });
-  assert.equal(cleaned.schemaVersion, 2);
+  assert.equal(cleaned.schemaVersion, 3);
   assert.equal(cleaned.theme, 'Prism Adaptive');
+  assert.equal(cleaned.performanceMode, 'balanced');
+  assert.equal(cleaned.intelligenceEnabled, true);
+  assert.equal(cleaned.automationRules.length, 0);
   assert.equal(cleaned.glowStrength, 1);
   assert.equal(cleaned.glassAlpha, 0.15);
   assert.equal(cleaned.glassBlur, 28);
@@ -153,9 +161,56 @@ test('plugin/themes JSON files are valid', () => {
 
 test('version metadata synced across Cargo.toml and main.rs', () => {
   const cargo = fs.readFileSync(path.join(root, 'Cargo.toml'), 'utf8');
-  assert.ok(cargo.includes('version = "2.0.0"'));
+  assert.ok(cargo.includes('version = "3.0.0"'));
   const mainRs = fs.readFileSync(path.join(root, 'src', 'main.rs'), 'utf8');
   assert.ok(mainRs.includes('env!("CARGO_PKG_VERSION")'));
+});
+
+test('profiles.js provides 5 profiles, performance caps, and safe package validation', () => {
+  const profiles = require(path.join(root, 'engine', 'profiles.js'));
+  assert.equal(profiles.list.length, 5);
+  assert.ok(profiles.getProfile('obsidian-focus'));
+  assert.ok(profiles.getProfile('crimson-gaming'));
+  const eco = profiles.resolvePerformanceCaps('eco', { parallax: true, ambientMotion: true, targetFps: 60, glassBlur: 24 });
+  assert.equal(eco.parallax, false);
+  assert.equal(eco.ambientMotion, false);
+  assert.equal(eco.allowVideoAutoplay, false);
+  assert.equal(eco.targetFps, 20);
+  assert.equal(eco.glassBlur, 10);
+  assert.equal(profiles.validatePackage({ name: 'bad', type: 'theme', version: '1.0.0', script: 'alert(1)', payload: {} }).ok, false);
+  assert.equal(profiles.validatePackage({ name: 'trav', type: 'wallpaper', version: '1.0.0', payload: { customImage: '../secret.png' } }).ok, false);
+  assert.equal(profiles.validatePackage({ name: 'good', type: 'profile', version: '1.0.0', payload: { theme: 'Prism Aurora' } }).ok, true);
+});
+
+test('intelligence.js evaluates rules deterministically with priority and overnight windows', () => {
+  const intel = require(path.join(root, 'engine', 'intelligence.js'));
+  assert.equal(intel.inTimeWindow([22, 6], 23), true);
+  assert.equal(intel.inTimeWindow([22, 6], 3), true);
+  assert.equal(intel.inTimeWindow([22, 6], 12), false);
+  const rules = [
+    { id: 'low', name: 'Low', enabled: true, priority: 10, trigger: 'startup', conditions: {}, action: { type: 'setProfile', value: 'aurora-creative' } },
+    { id: 'high', name: 'High', enabled: true, priority: 50, trigger: 'startup', conditions: { timeWindow: [22, 6] }, action: { type: 'setProfile', value: 'obsidian-focus' } },
+    { id: 'off', name: 'Off', enabled: false, priority: 99, trigger: 'startup', conditions: {}, action: { type: 'setProfile', value: 'sakura-calm' } }
+  ];
+  const engine = intel.createEngine();
+  const night = engine.run(rules, 'startup', { hour: 23 });
+  assert.equal(night.length, 1);
+  assert.equal(night[0].ruleId, 'high');
+  assert.equal(engine.getHistory().length, 1);
+  const day = engine.run(rules, 'startup', { hour: 12 });
+  assert.equal(day[0].ruleId, 'low');
+  assert.equal(engine.getHistory().length, 2);
+});
+
+test('engine files list includes profiles.js and intelligence.js without :has or live blur', () => {
+  for (const name of ['profiles.js', 'intelligence.js']) {
+    const src = fs.readFileSync(path.join(root, 'engine', name), 'utf8');
+    assert.equal((src.match(/:has\(/g) || []).length, 0, `${name} contains :has(`);
+    const liveBlur = src
+      .split(/\r?\n/)
+      .filter((l) => /backdrop-filter:/i.test(l) && /blur\(/i.test(l) && !/none/i.test(l));
+    assert.equal(liveBlur.length, 0, `${name} contains live backdrop-filter blur`);
+  }
 });
 
 test('rust security guards present in media.rs and ws.rs', () => {

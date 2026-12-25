@@ -5,12 +5,16 @@ use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::Path;
 
-pub const CONFIG_SCHEMA_VERSION: u64 = 2;
+pub const CONFIG_SCHEMA_VERSION: u64 = 3;
 
 pub fn default_config() -> Value {
     json!({
         "schemaVersion": CONFIG_SCHEMA_VERSION,
         "theme": "Prism Adaptive",
+        "activeProfile": "custom",
+        "performanceMode": "balanced",
+        "intelligenceEnabled": false,
+        "automationRules": [],
         "followHost": true,
         "followModel": true,
         "glowStrength": 0.65,
@@ -70,6 +74,22 @@ pub fn migrate_config(mut val: Value) -> Value {
         );
         if !valid_mode {
             obj.insert("wallpaperMode".into(), json!("gradient"));
+        }
+        let valid_perf = matches!(
+            obj.get("performanceMode").and_then(Value::as_str),
+            Some("eco" | "balanced" | "quality")
+        );
+        if !valid_perf {
+            obj.insert("performanceMode".into(), json!("balanced"));
+        }
+        if !obj.get("activeProfile").map(Value::is_string).unwrap_or(false) {
+            obj.insert("activeProfile".into(), json!("custom"));
+        }
+        if !obj.get("intelligenceEnabled").map(Value::is_boolean).unwrap_or(false) {
+            obj.insert("intelligenceEnabled".into(), json!(false));
+        }
+        if !obj.get("automationRules").map(Value::is_array).unwrap_or(false) {
+            obj.insert("automationRules".into(), json!([]));
         }
         if !obj.get("customPresets").map(Value::is_object).unwrap_or(false) {
             obj.insert("customPresets".into(), json!({}));

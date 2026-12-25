@@ -92,7 +92,9 @@ fn atomic_config_migration_and_backup_restore() {
         "companion": { "scale": 10.0, "opacity": 0.0 }
     });
     let migrated = migrate_config(v1);
-    assert_eq!(migrated["schemaVersion"], 2);
+    assert_eq!(migrated["schemaVersion"], 3);
+    assert_eq!(migrated["performanceMode"], "balanced");
+    assert_eq!(migrated["intelligenceEnabled"], false);
     assert_eq!(migrated["glowStrength"], 1.0);
     assert_eq!(migrated["glassAlpha"], 0.15);
     assert_eq!(migrated["wallpaperMode"], "gradient");

@@ -32,6 +32,8 @@ pub fn build_payload(paths: &AppPaths) -> Result<BuildStats> {
         .ok_or("themes/themes.json must be a JSON object")?;
 
     let color_math_js = fs::read_to_string(paths.engine_dir.join("color-math.js"))?;
+    let profiles_js = fs::read_to_string(paths.engine_dir.join("profiles.js"))?;
+    let intelligence_js = fs::read_to_string(paths.engine_dir.join("intelligence.js"))?;
     let companions_js = fs::read_to_string(paths.engine_dir.join("companions.js"))?;
     let studio_js = fs::read_to_string(paths.engine_dir.join("studio.js"))?;
     let core_js = fs::read_to_string(paths.engine_dir.join("core.js"))?;
@@ -50,7 +52,7 @@ pub fn build_payload(paths: &AppPaths) -> Result<BuildStats> {
         );
 
     let bundle = format!(
-        "// AGY Prism Theme payload ({build_ver})\n{color_math_js}\n{companions_js}\n{studio_js}\n{core_patched}\n"
+        "// AGY Prism Theme payload ({build_ver})\n{color_math_js}\n{profiles_js}\n{intelligence_js}\n{companions_js}\n{studio_js}\n{core_patched}\n"
     );
 
     let has_selectors = bundle.matches(":has(").count();

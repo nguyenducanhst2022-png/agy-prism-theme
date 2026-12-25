@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.0.0
+- Added `engine/profiles.js`: 5 built-in portable Visual Profiles (`Obsidian Focus`, `Aurora Creative`, `Frost Minimal`, `Crimson Gaming`, `Sakura Calm`), `ECO` / `BALANCED` / `QUALITY` performance mode caps, and code-free local package manifest validator.
+- Added `engine/intelligence.js`: deterministic event-driven `TRIGGER → CONDITION → ACTION` automation engine (priority sorting, conflict resolution, overnight time windows, bounded history, zero polling, never reads prompts).
+- Upgraded `engine/core.js` to unified config schema v3 (backward-compatible migration from `agy_prism_config_v2`).
+- Upgraded `engine/studio.js` to **AGY Prism Command Center 3.0** (`Dashboard`, `Themes`, `Profiles`, `Color & Glass`, `Wallpaper`, `Companions`, `Automation`, `Performance`, `System` with validated package import).
+- Added native Powertools-style **Prism Studio** sidebar button matching Antigravity 2.0's live DOM (`[data-testid="automations-button"]` / `[data-testid="plugins-button"]`).
+- Added JS-only payload builder (`scripts/build-payload.mjs`) and live CDP injector (`scripts/inject-live.mjs`).
+- Upgraded `src/config.rs`, `src/builder.rs`, `src/main.rs`, and `Cargo.toml` to `3.0.0` / schema v3.
+
 ## 2.0.0
 - Added `engine/color-math.js` (HEX/RGB/HSL conversion, WCAG contrast ratio, automatic readable ink guard).
 - Hardened `src/media.rs`: per-daemon OS-CSPRNG `X-Prism-Token` auth, `Host` header DNS-rebinding guard, loopback `Origin` check (rejecting `null`), percent-decoded traversal guard, extension + magic-byte validation, hardened SVG sanitization, file size limits, bounded body reads, socket timeouts.

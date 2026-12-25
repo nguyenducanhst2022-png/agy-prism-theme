@@ -3,7 +3,8 @@
   const BUILD_VER = /*__BUILD_VER_PLACEHOLDER__*/"dev";
   const THEME_NAMES = Object.keys(THEMES);
   const DEFAULT_THEME = THEME_NAMES[0] || 'Prism Adaptive';
-  const STORAGE_KEY = 'agy_prism_config_v2';
+  const STORAGE_KEY = 'agy_prism_config_v3';
+  const LEGACY_STORAGE_KEY = 'agy_prism_config_v2';
   const STYLE_ID = 'agy-prism-active-style';
   const BG_LAYER_ID = 'agy-prism-bg-layer';
   const GLASS_CANVAS_ID = 'agy-prism-glass-canvas';
@@ -15,6 +16,8 @@
   }
 
   const C = window.__AGY_PRISM_COLOR__;
+  const P = window.__AGY_PRISM_PROFILES__;
+  const I = window.__AGY_PRISM_INTELLIGENCE__;
 
   const MODEL_ACCENTS = [
     [/gemini|argon|neon|helium|hydrogen|carbon/i, '#60a5fa', '#818cf8'],
@@ -29,8 +32,12 @@
   function defaultConfig() {
     const t = THEMES[DEFAULT_THEME] || {};
     return {
-      schemaVersion: 2,
+      schemaVersion: 3,
       theme: DEFAULT_THEME,
+      activeProfile: 'custom',
+      performanceMode: 'balanced',
+      intelligenceEnabled: false,
+      automationRules: I ? cloneCfg(I.DEFAULT_RULES) : [],
       followHost: Boolean(t.followHost),
       followModel: t.followModel !== false,
       glowStrength: typeof t.glowStrength === 'number' ? t.glowStrength : 0.65,
@@ -71,7 +78,17 @@
     const base = defaultConfig();
     const src = (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
     const merged = { ...base, ...src };
-    merged.schemaVersion = 2;
+    merged.schemaVersion = 3;
+    merged.activeProfile = typeof merged.activeProfile === 'string' && merged.activeProfile.trim()
+      ? merged.activeProfile.trim()
+      : 'custom';
+    merged.performanceMode = ['eco', 'balanced', 'quality'].includes(merged.performanceMode)
+      ? merged.performanceMode
+      : 'balanced';
+    merged.intelligenceEnabled = Boolean(merged.intelligenceEnabled);
+    merged.automationRules = I
+      ? I.sanitizeRules(Array.isArray(merged.automationRules) ? merged.automationRules : base.automationRules)
+      : [];
     merged.followHost = Boolean(merged.followHost);
     merged.followModel = Boolean(merged.followModel);
     merged.glowStrength = clampNum(merged.glowStrength, 0, 1, base.glowStrength);
@@ -114,7 +131,7 @@
     const init = window.__AGY_PRISM_INIT_CONFIG__;
     let stored = null;
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
       if (raw) stored = JSON.parse(raw);
     } catch (_) {}
     const merged = { ...base, ...(init && typeof init === 'object' ? init : {}), ...(stored || {}) };
@@ -126,6 +143,8 @@
   let undoStack = [];
   let redoStack = [];
   let companionCtrl = null;
+  const intelligenceEngine = I ? I.createEngine() : null;
+  let effectsPaused = false;
   let hostObserver = null;
   let resizeObserver = null;
   let holeObserver = null;
@@ -249,6 +268,26 @@
     return base ? `${base}/${rel.replace(/^\/+/, '')}` : rel;
   }
 
+  function getEffectiveCaps() {
+    if (P && typeof P.resolvePerformanceCaps === 'function') {
+      const caps = P.resolvePerformanceCaps(config.performanceMode, config);
+      if (effectsPaused) {
+        caps.parallax = false;
+        caps.ambientMotion = false;
+        caps.allowVideoAutoplay = false;
+      }
+      return caps;
+    }
+    return {
+      mode: config.performanceMode || 'balanced',
+      parallax: Boolean(config.parallax) && !effectsPaused,
+      ambientMotion: Boolean(config.ambientMotion) && !effectsPaused,
+      allowVideoAutoplay: !effectsPaused,
+      targetFps: Number(config.targetFps || 30),
+      glassBlur: Number(config.glassBlur ?? 14)
+    };
+  }
+
   function syncBackgroundLayer(p) {
     let layer = document.getElementById(BG_LAYER_ID);
     if (!layer) {
@@ -260,6 +299,7 @@
     const imgSrc = mode === 'image' ? mediaUrl(config.customImage || p.preset.wallpaper) : '';
     const vidSrc = mode === 'video' ? mediaUrl(config.customVideo || p.preset.wallpaperVideo) : '';
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const caps = getEffectiveCaps();
 
     if (vidSrc) {
       let vid = layer.querySelector('video');
@@ -271,14 +311,14 @@
         vid.muted = true;
         vid.loop = true;
         vid.playsInline = true;
-        vid.autoplay = !reduced;
+        vid.autoplay = !reduced && caps.allowVideoAutoplay;
         vid.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block;';
         layer.appendChild(vid);
         const scrim = document.createElement('div');
         scrim.className = 'prism-scrim';
         layer.appendChild(scrim);
       }
-      if (document.hidden || reduced) vid.pause();
+      if (document.hidden || reduced || !caps.allowVideoAutoplay) vid.pause();
       else vid.play().catch(() => {});
       layer.style.backgroundImage = 'none';
       layer.dataset.ambient = '0';
@@ -296,21 +336,21 @@
     } else {
       layer.innerHTML = '';
       layer.style.backgroundImage = p.pureBg;
-      layer.dataset.ambient = config.ambientMotion && !reduced ? '1' : '0';
+      layer.dataset.ambient = caps.ambientMotion && !reduced ? '1' : '0';
     }
 
     const scrim = layer.querySelector('.prism-scrim');
     if (scrim) {
       scrim.style.cssText = `position:absolute;inset:0;pointer-events:none;background:${C.rgba(p.baseRgb, p.dimA)};`;
     }
-    if (!config.parallax || reduced) {
+    if (!caps.parallax || reduced) {
       layer.style.transform = '';
     }
-    syncPrebakedGlass(p, imgSrc);
+    syncPrebakedGlass(p, imgSrc, caps.glassBlur);
   }
 
-  function syncPrebakedGlass(p, imgSrc) {
-    const blur = C.clamp(Number(config.glassBlur ?? 14), 0, 28);
+  function syncPrebakedGlass(p, imgSrc, effectiveBlur) {
+    const blur = C.clamp(Number(effectiveBlur ?? config.glassBlur ?? 14), 0, 28);
     let canvas = document.getElementById(GLASS_CANVAS_ID);
     if (!imgSrc || blur <= 0 || /\.gif(\?|$)/i.test(imgSrc)) {
       if (canvas) canvas.remove();
@@ -560,18 +600,84 @@
     applyAll();
   }
 
+  function applyProfile(profileId) {
+    if (!P) return false;
+    const prof = P.getProfile(profileId);
+    if (!prof) return false;
+    updateConfig({ ...prof.settings, activeProfile: prof.id });
+    return true;
+  }
+
+  function executeAction(action) {
+    if (!action || typeof action !== 'object') return false;
+    switch (action.type) {
+      case 'setTheme': updateConfig({ theme: String(action.value || DEFAULT_THEME) }); return true;
+      case 'setAccent': updateConfig({ accentOverride: String(action.value || '') }); return true;
+      case 'setProfile': return applyProfile(String(action.value || ''));
+      case 'setPerformanceMode': updateConfig({ performanceMode: String(action.value || 'balanced') }); return true;
+      case 'setCompanionEnabled': updateConfig({ companion: { ...config.companion, enabled: Boolean(action.value) } }); return true;
+      case 'setWallpaperMode': updateConfig({ wallpaperMode: String(action.value || 'gradient') }); return true;
+      case 'pauseEffects': effectsPaused = Boolean(action.value); applyAll(); return true;
+      default: return false;
+    }
+  }
+
+  function evaluateAutomation(trigger, extra) {
+    if (!config.intelligenceEnabled || !intelligenceEngine) return [];
+    const ctx = {
+      activeProfile: config.activeProfile,
+      hostIsLight: lastDetected.hostIsLight,
+      modelName: lastDetected.modelName,
+      hidden: Boolean(document.hidden),
+      hour: new Date().getHours(),
+      ...(extra || {})
+    };
+    const actions = intelligenceEngine.run(config.automationRules, trigger, ctx);
+    for (const a of actions) executeAction(a.action);
+    return actions;
+  }
+
+  function importPackage(manifest) {
+    if (!P || typeof P.validatePackage !== 'function') {
+      return { ok: false, errors: ['Profiles module unavailable'] };
+    }
+    const res = P.validatePackage(manifest);
+    if (!res.ok) return res;
+    if (manifest.type === 'theme') {
+      const next = { ...(config.customPresets || {}), [manifest.name]: manifest.payload };
+      updateConfig({ customPresets: next, theme: manifest.name });
+    } else if (manifest.type === 'profile') {
+      updateConfig({ ...manifest.payload, activeProfile: 'custom' });
+    } else if (manifest.type === 'wallpaper') {
+      updateConfig({
+        wallpaperMode: manifest.payload.wallpaperMode || 'image',
+        customImage: manifest.payload.customImage || config.customImage,
+        customVideo: manifest.payload.customVideo || config.customVideo
+      });
+    } else if (manifest.type === 'automation' && I) {
+      const merged = I.sanitizeRules([...(config.automationRules || []), ...(Array.isArray(manifest.payload.rules) ? manifest.payload.rules : [manifest.payload])]);
+      updateConfig({ automationRules: merged });
+    }
+    return { ok: true, errors: [] };
+  }
+
   function openStudio() {
     if (window.__AGY_PRISM_STUDIO__) {
       window.__AGY_PRISM_STUDIO__.open({
         getState: () => cloneCfg(config),
         getThemes: () => allThemes(),
         getDetected: () => lastDetected,
+        getEffectiveCaps,
         getActiveAccent: () => resolvePalette().primaryHex,
         canUndo: () => undoStack.length > 0,
         canRedo: () => redoStack.length > 0,
         undo,
         redo,
         updateConfig,
+        applyProfile,
+        evaluateAutomation,
+        getAutomationHistory: () => intelligenceEngine ? intelligenceEngine.getHistory() : [],
+        importPackage,
         resetConfig,
         previewCompanionState: (st) => companionCtrl && companionCtrl.previewState(st)
       });
@@ -579,9 +685,10 @@
   }
 
   function onPointerMove(e) {
-    if (!config.parallax || document.hidden) return;
+    const caps = getEffectiveCaps();
+    if (!caps.parallax || document.hidden) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const minInterval = Math.max(16, Math.round(1000 / Math.max(10, Math.min(60, Number(config.targetFps || 30)))));
+    const minInterval = Math.max(16, Math.round(1000 / Math.max(10, Math.min(60, caps.targetFps))));
     const now = performance.now();
     if (now - lastParallaxMs < minInterval) return;
     lastParallaxMs = now;
@@ -602,9 +709,16 @@
   }
 
   function onVisibility() {
+    if (document.hidden) {
+      evaluateAutomation('visibility-change', { hidden: true });
+    } else if (effectsPaused) {
+      effectsPaused = false;
+      applyAll();
+    }
+    const caps = getEffectiveCaps();
     const vid = document.querySelector(`#${BG_LAYER_ID} video`);
     if (vid) {
-      if (document.hidden) vid.pause();
+      if (document.hidden || !caps.allowVideoAutoplay) vid.pause();
       else vid.play().catch(() => {});
     }
   }
@@ -629,6 +743,7 @@
 
   function start() {
     applyAll();
+    evaluateAutomation('startup');
     window.addEventListener('keydown', onKeydown);
     window.addEventListener('pointermove', onPointerMove, { passive: true });
     document.addEventListener('visibilitychange', onVisibility);
@@ -649,6 +764,11 @@
     openStudio,
     applyAll,
     updateConfig,
+    applyProfile,
+    evaluateAutomation,
+    getEffectiveCaps,
+    getAutomationHistory: () => intelligenceEngine ? intelligenceEngine.getHistory() : [],
+    importPackage,
     sanitizeConfig,
     undo,
     redo,

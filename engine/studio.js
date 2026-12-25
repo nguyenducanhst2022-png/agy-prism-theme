@@ -38,7 +38,7 @@
     .ps-actions { display: flex; align-items: center; gap: 6px; }
     .ps-close { border: none; background: transparent; color: var(--prism-ui-muted, #94a3b8); font-size: 18px; padding: 4px 8px; border-radius: 8px; cursor: pointer; }
     .ps-close:hover { background: rgba(148, 163, 184, 0.18); color: var(--prism-ui-text, #f1f5f9); }
-    .ps-tabs { display: flex; gap: 4px; padding: 6px 14px 0; border-bottom: 1px solid var(--prism-border, rgba(148, 163, 184, 0.14)); }
+    .ps-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px 14px 0; border-bottom: 1px solid var(--prism-border, rgba(148, 163, 184, 0.14)); }
     .ps-tab { border: none; background: transparent; color: var(--prism-ui-muted, #94a3b8); font-size: 12px; font-weight: 600; padding: 8px 12px; border-bottom: 2px solid transparent; cursor: pointer; }
     .ps-tab[data-active="1"] { color: var(--prism-ui-text, #f1f5f9); border-bottom-color: var(--prism-primary, #818cf8); }
     .ps-body { padding: 14px 18px 20px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 12px; }
@@ -191,7 +191,7 @@
     modal.id = 'agy-prism-studio';
     modal.setAttribute('role', 'dialog');
     modal.setAttribute('aria-modal', 'true');
-    modal.setAttribute('aria-label', 'AGY Prism Theme Studio 2.0');
+    modal.setAttribute('aria-label', 'AGY Prism Command Center 3.0');
 
     const onKey = (e) => {
       if (e.key === 'Escape') {
@@ -216,7 +216,7 @@
 
     const header = document.createElement('div');
     header.className = 'ps-header';
-    header.innerHTML = `<div class="ps-title"><span class="ps-dot"></span><span>AGY Prism Studio 2.0</span></div>`;
+    header.innerHTML = `<div class="ps-title"><span class="ps-dot"></span><span>AGY Prism Command Center 3.0</span></div>`;
     const actions = document.createElement('div');
     actions.className = 'ps-actions';
     const undoBtn = document.createElement('button');
@@ -239,13 +239,17 @@
     tabs.className = 'ps-tabs';
     tabs.setAttribute('role', 'tablist');
     const tabDefs = [
+      ['dashboard', 'Dashboard'],
       ['themes', 'Themes'],
+      ['profiles', 'Profiles'],
       ['color', 'Color & Glass'],
       ['wallpaper', 'Wallpaper'],
       ['companions', 'Companions'],
+      ['automation', 'Automation'],
+      ['performance', 'Performance'],
       ['system', 'System']
     ];
-    let activeTab = 'themes';
+    let activeTab = 'dashboard';
     let modeFilter = 'all';
     const body = document.createElement('div');
     body.className = 'ps-body';
@@ -559,17 +563,32 @@
           sync();
         } catch (err) { alert(`Invalid JSON: ${err.message}`); }
       });
+      const importPkgBtn = document.createElement('button');
+      importPkgBtn.className = 'ps-btn';
+      importPkgBtn.textContent = 'Import Package';
+      importPkgBtn.addEventListener('click', () => {
+        const raw = prompt('Paste AGY Prism package manifest JSON (type: theme|profile|wallpaper|automation):');
+        if (!raw) return;
+        try {
+          const parsed = JSON.parse(raw);
+          const res = api.importPackage ? api.importPackage(parsed) : { ok: false, errors: ['Package importer unavailable'] };
+          if (!res.ok) alert(`Package rejected:\n- ${(res.errors || []).join('\n- ')}`);
+          else sync();
+        } catch (err) { alert(`Invalid JSON: ${err.message}`); }
+      });
       const resetBtn = document.createElement('button');
       resetBtn.className = 'ps-btn';
       resetBtn.textContent = 'Reset Defaults';
       resetBtn.addEventListener('click', () => { api.resetConfig(); sync(); });
-      btnWrap.append(exportBtn, importBtn, resetBtn);
-      body.appendChild(makeRow('Import, export & reset', 'Shortcut: Ctrl+Shift+T (Cmd+Shift+T on macOS).', btnWrap));
+      btnWrap.append(exportBtn, importBtn, importPkgBtn, resetBtn);
+      body.appendChild(makeRow('Import, export & reset', 'Shortcut: Ctrl+Shift+T (Cmd+Shift+T on macOS). Validated local packages only (no code execution).', btnWrap));
 
       const diag = document.createElement('pre');
       diag.className = 'ps-code';
       diag.textContent = JSON.stringify({
+        schemaVersion: api.getState().schemaVersion,
         detected: api.getDetected(),
+        effectiveCaps: api.getEffectiveCaps ? api.getEffectiveCaps() : null,
         mediaServer: window.__AGY_PRISM_MEDIA_BASE__ || null,
         shellFound: Boolean(document.querySelector('.agy-shell')),
         composerFound: Boolean(document.querySelector('.surface-composer, div.relative.flex.flex-col.rounded-lg.border')),
@@ -580,12 +599,146 @@
       body.appendChild(diag);
     }
 
+    function renderDashboard() {
+      const state = api.getState();
+      const det = api.getDetected();
+      const caps = api.getEffectiveCaps ? api.getEffectiveCaps() : { mode: state.performanceMode || 'balanced', targetFps: state.targetFps || 30 };
+      const statusBar = document.createElement('div');
+      statusBar.className = 'ps-filter';
+      statusBar.innerHTML = `
+        <span class="ps-status-pill"><span class="ps-status-dot" style="background:${esc(det.hostBg || '#0d111c')}"></span>Host: ${det.hostIsLight ? 'Light' : 'Dark'}</span>
+        <span class="ps-status-pill"><span class="ps-status-dot" style="background:${esc(det.modelAccent || '#818cf8')}"></span>Model: ${esc(det.modelName || 'Fallback')}</span>
+        <span class="ps-status-pill">Contrast: ${det.contrastRatio || '—'}:1</span>
+        <span class="ps-status-pill">Perf: ${esc(String(caps.mode).toUpperCase())} (${caps.targetFps}fps)</span>
+      `;
+      body.appendChild(statusBar);
+
+      const quickWrap = document.createElement('div');
+      quickWrap.className = 'ps-filter';
+      for (const [id, label] of [['themes', 'Themes'], ['profiles', 'Profiles'], ['color', 'Color Studio'], ['automation', 'Automation']]) {
+        const b = document.createElement('button');
+        b.className = 'ps-btn';
+        b.textContent = label;
+        b.addEventListener('click', () => { activeTab = id; sync(); });
+        quickWrap.appendChild(b);
+      }
+      body.appendChild(makeRow('Quick Navigation', `Theme: ${state.theme} • Profile: ${state.activeProfile || 'custom'}`, quickWrap));
+
+      const perfWrap = document.createElement('div');
+      perfWrap.className = 'ps-filter';
+      for (const m of ['eco', 'balanced', 'quality']) {
+        const c = document.createElement('button');
+        c.className = 'ps-chip';
+        c.textContent = m.toUpperCase();
+        c.dataset.active = state.performanceMode === m ? '1' : '0';
+        c.addEventListener('click', () => { api.updateConfig({ performanceMode: m }); sync(); });
+        perfWrap.appendChild(c);
+      }
+      body.appendChild(makeRow('Performance Mode', 'Governs effective FPS, parallax, ambient motion, and video autoplay.', perfWrap));
+      body.appendChild(makeRow('Adaptive Intelligence', 'Deterministic event-driven rule engine (no LLM, never reads prompts).', makeSwitch(Boolean(state.intelligenceEnabled), (v) => { api.updateConfig({ intelligenceEnabled: v }); sync(); })));
+    }
+
+    function renderProfiles() {
+      const state = api.getState();
+      const P = window.__AGY_PRISM_PROFILES__;
+      const list = (P && P.list) || [];
+      const grid = document.createElement('div');
+      grid.className = 'ps-grid';
+      for (const prof of list) {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'ps-card';
+        card.dataset.active = state.activeProfile === prof.id ? '1' : '0';
+        card.innerHTML = `<div class="ps-card-name">${esc(prof.name)}</div><div class="ps-card-desc">${esc(prof.desc)}</div><div class="ps-card-desc" style="margin-top:6px;opacity:.8;">Theme: ${esc(prof.settings.theme)} • ${esc(prof.settings.performanceMode.toUpperCase())}</div>`;
+        card.addEventListener('click', () => {
+          if (api.applyProfile) api.applyProfile(prof.id);
+          sync();
+        });
+        grid.appendChild(card);
+      }
+      body.appendChild(grid);
+    }
+
+    function renderAutomation() {
+      const state = api.getState();
+      const rules = Array.isArray(state.automationRules) ? state.automationRules : [];
+      body.appendChild(makeRow('Enable Automation Engine', 'Runs TRIGGER → CONDITION → ACTION rules on real host events.', makeSwitch(Boolean(state.intelligenceEnabled), (v) => { api.updateConfig({ intelligenceEnabled: v }); sync(); })));
+
+      const runWrap = document.createElement('div');
+      runWrap.className = 'ps-filter';
+      const runStartup = document.createElement('button');
+      runStartup.className = 'ps-btn ps-btn-primary';
+      runStartup.textContent = 'Test Startup Trigger';
+      runStartup.addEventListener('click', () => {
+        if (api.evaluateAutomation) api.evaluateAutomation('startup');
+        sync();
+      });
+      runWrap.appendChild(runStartup);
+      body.appendChild(makeRow('Manual Rule Evaluation', 'Runs enabled rules matching the trigger immediately.', runWrap));
+
+      for (const rule of rules) {
+        const ctrl = document.createElement('div');
+        ctrl.className = 'ps-filter';
+        ctrl.appendChild(makeSwitch(Boolean(rule.enabled), (v) => {
+          const next = rules.map((r) => r.id === rule.id ? { ...r, enabled: v } : r);
+          api.updateConfig({ automationRules: next });
+          sync();
+        }));
+        const del = document.createElement('button');
+        del.className = 'ps-btn';
+        del.textContent = 'Delete';
+        del.addEventListener('click', () => {
+          api.updateConfig({ automationRules: rules.filter((r) => r.id !== rule.id) });
+          sync();
+        });
+        ctrl.appendChild(del);
+        body.appendChild(makeRow(
+          `${rule.name} (p${rule.priority})`,
+          `Trigger: ${rule.trigger} → Action: ${rule.action.type}(${String(rule.action.value)})`,
+          ctrl
+        ));
+      }
+
+      const history = api.getAutomationHistory ? api.getAutomationHistory() : [];
+      const histEl = document.createElement('pre');
+      histEl.className = 'ps-code';
+      histEl.textContent = history.length ? JSON.stringify(history.slice(-10), null, 2) : 'No automation executions recorded yet.';
+      body.appendChild(histEl);
+    }
+
+    function renderPerformance() {
+      const state = api.getState();
+      const P = window.__AGY_PRISM_PROFILES__;
+      const modes = (P && P.modes) || {};
+      const caps = api.getEffectiveCaps ? api.getEffectiveCaps() : {};
+      const grid = document.createElement('div');
+      grid.className = 'ps-grid';
+      for (const m of Object.values(modes)) {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'ps-card';
+        card.dataset.active = state.performanceMode === m.id ? '1' : '0';
+        card.innerHTML = `<div class="ps-card-name">${esc(m.label)}</div><div class="ps-card-desc">${esc(m.desc)}</div>`;
+        card.addEventListener('click', () => { api.updateConfig({ performanceMode: m.id }); sync(); });
+        grid.appendChild(card);
+      }
+      body.appendChild(grid);
+      const pre = document.createElement('pre');
+      pre.className = 'ps-code';
+      pre.textContent = JSON.stringify({ effectiveCaps: caps, reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches }, null, 2);
+      body.appendChild(pre);
+    }
+
     function renderBody() {
       body.innerHTML = '';
-      if (activeTab === 'themes') renderThemes();
+      if (activeTab === 'dashboard') renderDashboard();
+      else if (activeTab === 'themes') renderThemes();
+      else if (activeTab === 'profiles') renderProfiles();
       else if (activeTab === 'color') renderColorAndGlass();
       else if (activeTab === 'wallpaper') renderWallpaper();
       else if (activeTab === 'companions') renderCompanions();
+      else if (activeTab === 'automation') renderAutomation();
+      else if (activeTab === 'performance') renderPerformance();
       else renderSystem();
     }
 

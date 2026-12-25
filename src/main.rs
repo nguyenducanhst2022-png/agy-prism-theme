@@ -23,7 +23,7 @@ fn has_flag(args: &[String], flag: &str) -> bool {
 
 fn print_help() {
     println!(
-        "agy-prism 2.0 — Cross-platform adaptive theme system for Antigravity\n\n\
+        "agy-prism 3.0 — Cross-platform adaptive visual ecosystem for Antigravity\n\n\
         Commands:\n  \
           build           Bundle themes + engine into dist/theme-payload.js\n  \
           themes          List ready-to-use dark, light & adaptive presets\n  \
@@ -44,6 +44,8 @@ fn verify_install_files(paths: &AppPaths) -> Vec<(&'static str, bool)> {
     vec![
         ("themes/themes.json", paths.themes_json.is_file()),
         ("engine/color-math.js", paths.engine_dir.join("color-math.js").is_file()),
+        ("engine/profiles.js", paths.engine_dir.join("profiles.js").is_file()),
+        ("engine/intelligence.js", paths.engine_dir.join("intelligence.js").is_file()),
         ("engine/companions.js", paths.engine_dir.join("companions.js").is_file()),
         ("engine/studio.js", paths.engine_dir.join("studio.js").is_file()),
         ("engine/core.js", paths.engine_dir.join("core.js").is_file()),

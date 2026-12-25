@@ -1,6 +1,6 @@
 [package]
 name = "agy-prism"
-version = "2.0.0"
+version = "3.0.0"
 edition = "2021"
 description = "Cross-platform adaptive theme system, studio, local video wallpaper server, companion sprites, and doctor CLI for Antigravity"
 license = "MIT"
