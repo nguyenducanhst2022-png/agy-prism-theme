@@ -468,10 +468,16 @@
                 card.className = 'ps-media-card';
                 card.dataset.active = activeUrl === item.url ? '1' : '0';
                 const el = state.wallpaperMode === 'video'
-                  ? `<video class="ps-media-thumb" src="${esc(base + '/' + item.url)}" muted loop playsinline></video>`
+                  ? `<video class="ps-media-thumb" src="${esc(base + '/' + item.url)}#t=0.5" preload="metadata" muted loop playsinline></video>`
                   : `<img class="ps-media-thumb" src="${esc(base + '/' + item.url)}" alt="${esc(item.name)}" />`;
                 card.innerHTML = `${el}<div class="ps-media-foot"><span class="ps-media-name" title="${esc(item.name)}">${esc(item.name)}</span></div>`;
-                card.querySelector('.ps-media-thumb').addEventListener('click', () => {
+                const thumbEl = card.querySelector('.ps-media-thumb');
+                if (state.wallpaperMode === 'video') {
+                  thumbEl.addEventListener('mouseenter', () => { thumbEl.play().catch(() => {}); });
+                  thumbEl.addEventListener('mouseleave', () => { thumbEl.pause(); });
+                  thumbEl.addEventListener('error', () => { card.dataset.broken = '1'; });
+                }
+                thumbEl.addEventListener('click', () => {
                   api.updateConfig(state.wallpaperMode === 'video' ? { customVideo: item.url } : { customImage: item.url });
                   sync();
                 });

@@ -311,8 +311,18 @@
         vid.muted = true;
         vid.loop = true;
         vid.playsInline = true;
+        vid.preload = 'auto';
         vid.autoplay = !reduced && caps.allowVideoAutoplay;
-        vid.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block;';
+        vid.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block;opacity:0;transition:opacity 0.25s ease;';
+        vid.addEventListener('loadeddata', () => {
+          vid.style.opacity = '1';
+          if (!document.hidden && !reduced && caps.allowVideoAutoplay) vid.play().catch(() => {});
+        }, { once: true });
+        vid.addEventListener('error', () => {
+          // Codec/stream failed — fall back to theme gradient instead of showing a black screen.
+          vid.remove();
+          layer.style.backgroundImage = p.pureBg;
+        }, { once: true });
         layer.appendChild(vid);
         const scrim = document.createElement('div');
         scrim.className = 'prism-scrim';
@@ -320,7 +330,8 @@
       }
       if (document.hidden || reduced || !caps.allowVideoAutoplay) vid.pause();
       else vid.play().catch(() => {});
-      layer.style.backgroundImage = 'none';
+      // Keep theme gradient underneath while buffering so frame-0 never flashes black.
+      layer.style.backgroundImage = p.pureBg;
       layer.dataset.ambient = '0';
     } else if (imgSrc) {
       if (layer.querySelector('video')) layer.innerHTML = '';
