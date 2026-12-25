@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="AGY Prism Logo">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0b0f1c"/>
+      <stop offset="55%" stop-color="#11182c"/>
+      <stop offset="100%" stop-color="#070a12"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="50%" cy="46%" r="52%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.34"/>
+      <stop offset="55%" stop-color="#818cf8" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#0b0f1c" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="prismLeft" x1="0.2" y1="0" x2="0.8" y2="1">
+      <stop offset="0%" stop-color="#a5b4fc" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#6366f1" stop-opacity="0.68"/>
+    </linearGradient>
+    <linearGradient id="prismRight" x1="0.2" y1="0" x2="0.9" y2="1">
+      <stop offset="0%" stop-color="#67e8f9" stop-opacity="0.92"/>
+      <stop offset="100%" stop-color="#2dd4bf" stop-opacity="0.62"/>
+    </linearGradient>
+    <linearGradient id="prismBase" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#818cf8" stop-opacity="0.5"/>
+      <stop offset="50%" stop-color="#e2e8f0" stop-opacity="0.72"/>
+      <stop offset="100%" stop-color="#2dd4bf" stop-opacity="0.5"/>
+    </linearGradient>
+    <linearGradient id="beam" x1="0" y1="0.5" x2="1" y2="0.5">
+      <stop offset="0%" stop-color="#f8fafc" stop-opacity="0.95"/>
+      <stop offset="45%" stop-color="#38bdf8" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#fb7185" stop-opacity="0.85"/>
+    </linearGradient>
+    <linearGradient id="border" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#818cf8" stop-opacity="0.6"/>
+      <stop offset="50%" stop-color="#2dd4bf" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#fb7185" stop-opacity="0.45"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#bg)"/>
+  <rect x="4.5" y="4.5" width="119" height="119" rx="27.5" fill="none" stroke="url(#border)" stroke-width="1.5"/>
+  <circle cx="64" cy="60" r="50" fill="url(#halo)"/>
+
+  <!-- Refracted light beams -->
+  <path d="M77 61 L112 46 L112 52 L78 65Z" fill="#38bdf8" opacity="0.72"/>
+  <path d="M78 65 L112 60 L112 66 L79 69Z" fill="#a78bfa" opacity="0.72"/>
+  <path d="M79 69 L112 74 L112 80 L76 74Z" fill="#fb7185" opacity="0.72"/>
+  <path d="M16 66 L48 59 L47 63 L16 70Z" fill="#f8fafc" opacity="0.88"/>
+
+  <!-- Crystal prism facets -->
+  <polygon points="64,22 30,92 64,76" fill="url(#prismLeft)"/>
+  <polygon points="64,22 64,76 98,92" fill="url(#prismRight)"/>
+  <polygon points="30,92 64,76 98,92" fill="url(#prismBase)"/>
+
+  <!-- Edge highlights -->
+  <polygon points="64,22 30,92 98,92" fill="none" stroke="#f8fafc" stroke-opacity="0.8" stroke-width="2" stroke-linejoin="round"/>
+  <line x1="64" y1="22" x2="64" y2="76" stroke="#ffffff" stroke-opacity="0.85" stroke-width="1.6"/>
+  <line x1="48" y1="60" x2="80" y2="66" stroke="url(#beam)" stroke-width="2.4" stroke-linecap="round"/>
+</svg>

@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/images/prism-logo.svg" alt="AGY Prism Logo" width="112" height="112" />
+</p>
+
 # AGY Prism 3.0
 
 [![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
