@@ -1,0 +1,28 @@
+{
+  "id": "prism-frost",
+  "label": "Prism Frost",
+  "mode": "light",
+  "seeds": {
+    "background": "#f8fbff",
+    "foreground": "#0f172a",
+    "primary": "#0284c7",
+    "primaryForeground": "#ffffff",
+    "codeForeground": "#4338ca",
+    "sidebar": "#eef5fc",
+    "card": "#ffffff",
+    "homeGlow": "#0284c722",
+    "border": "#0284c729",
+    "cardBorder": "#0284c71f",
+    "link": "#0369a1",
+    "success": "#15803d",
+    "warning": "#b45309",
+    "error": "#be123c"
+  },
+  "wallpapers": {
+    "home": {
+      "src": "assets/frost-light.svg",
+      "rendering": "auto",
+      "opacity": 0.9
+    }
+  }
+}

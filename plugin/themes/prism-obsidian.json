@@ -1,0 +1,21 @@
+{
+  "id": "prism-obsidian",
+  "label": "Prism Obsidian",
+  "mode": "dark",
+  "seeds": {
+    "background": "#090b12",
+    "foreground": "#f1f5f9",
+    "primary": "#818cf8",
+    "primaryForeground": "#090b12",
+    "codeForeground": "#c4b5fd",
+    "sidebar": "#0d101b",
+    "card": "#111626",
+    "homeGlow": "#818cf82e",
+    "border": "#818cf829",
+    "cardBorder": "#818cf824",
+    "link": "#93c5fd",
+    "success": "#34d399",
+    "warning": "#fbbf24",
+    "error": "#fb7185"
+  }
+}

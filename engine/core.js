@@ -1,0 +1,649 @@
+(() => {
+  const THEMES = /*__THEMES_PLACEHOLDER__*/{};
+  const BUILD_VER = /*__BUILD_VER_PLACEHOLDER__*/"dev";
+  const THEME_NAMES = Object.keys(THEMES);
+  const DEFAULT_THEME = THEME_NAMES[0] || 'Prism Adaptive';
+  const STORAGE_KEY = 'agy_prism_config_v2';
+  const STYLE_ID = 'agy-prism-active-style';
+  const BG_LAYER_ID = 'agy-prism-bg-layer';
+  const GLASS_CANVAS_ID = 'agy-prism-glass-canvas';
+  const SIDEBAR_BTN_ID = 'agy-prism-sidebar-btn';
+  const MAX_HISTORY = 30;
+
+  if (window.__AGY_PRISM__ && typeof window.__AGY_PRISM__.destroy === 'function') {
+    try { window.__AGY_PRISM__.destroy(); } catch (_) {}
+  }
+
+  const C = window.__AGY_PRISM_COLOR__;
+
+  const MODEL_ACCENTS = [
+    [/gemini|argon|neon|helium|hydrogen|carbon/i, '#60a5fa', '#818cf8'],
+    [/claude|sonnet|opus|haiku|anthropic/i, '#f59e0b', '#fb7185'],
+    [/gpt|openai|o1|o3|o4|codex/i, '#10b981', '#38bdf8'],
+    [/deepseek|qwen/i, '#38bdf8', '#6366f1'],
+    [/flash|lite/i, '#2dd4bf', '#60a5fa'],
+    [/orchestrator|pro|ultra/i, '#a78bfa', '#38bdf8'],
+    [/llama|mistral/i, '#fb923c', '#f472b6']
+  ];
+
+  function defaultConfig() {
+    const t = THEMES[DEFAULT_THEME] || {};
+    return {
+      schemaVersion: 2,
+      theme: DEFAULT_THEME,
+      followHost: Boolean(t.followHost),
+      followModel: t.followModel !== false,
+      glowStrength: typeof t.glowStrength === 'number' ? t.glowStrength : 0.65,
+      glassAlpha: typeof t.glassAlpha === 'number' ? t.glassAlpha : 0.64,
+      glassBlur: typeof t.glassBlur === 'number' ? t.glassBlur : 14,
+      dimming: typeof t.dimming === 'number' ? t.dimming : 0.2,
+      wallpaperMode: 'gradient',
+      customImage: '',
+      customVideo: '',
+      parallax: false,
+      ambientMotion: false,
+      targetFps: 30,
+      accentOverride: '',
+      customPresets: {},
+      companion: {
+        enabled: false,
+        id: 'none',
+        position: 'bottom-right',
+        size: 'md',
+        scale: 1.0,
+        opacity: 1.0,
+        x: null,
+        y: null
+      }
+    };
+  }
+
+  function cloneCfg(obj) {
+    return JSON.parse(JSON.stringify(obj));
+  }
+
+  function clampNum(v, min, max, fallback) {
+    const n = Number(v);
+    return Number.isFinite(n) ? C.clamp(n, min, max) : fallback;
+  }
+
+  function sanitizeConfig(raw) {
+    const base = defaultConfig();
+    const src = (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
+    const merged = { ...base, ...src };
+    merged.schemaVersion = 2;
+    merged.followHost = Boolean(merged.followHost);
+    merged.followModel = Boolean(merged.followModel);
+    merged.glowStrength = clampNum(merged.glowStrength, 0, 1, base.glowStrength);
+    merged.glassAlpha = clampNum(merged.glassAlpha, 0.15, 0.96, base.glassAlpha);
+    merged.glassBlur = clampNum(merged.glassBlur, 0, 28, base.glassBlur);
+    merged.dimming = clampNum(merged.dimming, 0, 0.8, base.dimming);
+    merged.targetFps = clampNum(merged.targetFps, 15, 60, base.targetFps);
+    merged.parallax = Boolean(merged.parallax);
+    merged.ambientMotion = Boolean(merged.ambientMotion);
+    merged.wallpaperMode = ['gradient', 'image', 'video'].includes(merged.wallpaperMode) ? merged.wallpaperMode : 'gradient';
+    merged.customImage = typeof merged.customImage === 'string' ? merged.customImage : '';
+    merged.customVideo = typeof merged.customVideo === 'string' ? merged.customVideo : '';
+    merged.accentOverride = (typeof merged.accentOverride === 'string' && merged.accentOverride.trim() && C.parseColor(merged.accentOverride))
+      ? C.rgbToHex(C.parseColor(merged.accentOverride))
+      : '';
+    merged.customPresets = (merged.customPresets && typeof merged.customPresets === 'object' && !Array.isArray(merged.customPresets))
+      ? merged.customPresets
+      : {};
+    const compSrc = (merged.companion && typeof merged.companion === 'object') ? merged.companion : {};
+    merged.companion = {
+      ...base.companion,
+      ...compSrc,
+      enabled: Boolean(compSrc.enabled),
+      id: typeof compSrc.id === 'string' ? compSrc.id : 'none',
+      scale: clampNum(compSrc.scale, 0.6, 1.8, 1.0),
+      opacity: clampNum(compSrc.opacity, 0.2, 1.0, 1.0),
+      x: typeof compSrc.x === 'number' && Number.isFinite(compSrc.x) ? compSrc.x : null,
+      y: typeof compSrc.y === 'number' && Number.isFinite(compSrc.y) ? compSrc.y : null
+    };
+    if (!THEMES[merged.theme] && !merged.customPresets[merged.theme]) merged.theme = DEFAULT_THEME;
+    return merged;
+  }
+
+  function cssUrlEscape(url) {
+    return String(url || '').replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/[\r\n]/g, '');
+  }
+
+  function loadConfig() {
+    const base = defaultConfig();
+    const init = window.__AGY_PRISM_INIT_CONFIG__;
+    let stored = null;
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) stored = JSON.parse(raw);
+    } catch (_) {}
+    const merged = { ...base, ...(init && typeof init === 'object' ? init : {}), ...(stored || {}) };
+    merged.companion = { ...base.companion, ...((init && init.companion) || {}), ...((stored && stored.companion) || {}) };
+    return sanitizeConfig(merged);
+  }
+
+  let config = loadConfig();
+  let undoStack = [];
+  let redoStack = [];
+  let companionCtrl = null;
+  let hostObserver = null;
+  let resizeObserver = null;
+  let holeObserver = null;
+  let debounceTimer = null;
+  let parallaxRaf = 0;
+  let lastParallaxMs = 0;
+  let lastDetected = { hostBg: '', hostFg: '', hostIsLight: false, modelName: '', modelAccent: '', contrastRatio: 0 };
+
+  function allThemes() {
+    return { ...THEMES, ...(config.customPresets || {}) };
+  }
+
+  function detectHostAndModel() {
+    const rootStyle = getComputedStyle(document.documentElement);
+    const bodyStyle = getComputedStyle(document.body || document.documentElement);
+    const rawBg = rootStyle.getPropertyValue('--background').trim() || bodyStyle.backgroundColor || '';
+    const rawFg = rootStyle.getPropertyValue('--foreground').trim() || bodyStyle.color || '';
+    const rawPrimary = rootStyle.getPropertyValue('--primary').trim() || '';
+    const bgRgb = C.parseColor(rawBg);
+    const fgRgb = C.parseColor(rawFg);
+    const hostIsLight = bgRgb ? C.relativeLuminance(bgRgb) > 0.45 : window.matchMedia('(prefers-color-scheme: light)').matches;
+
+    let modelName = '';
+    let modelAccent = '';
+    let modelSecondary = '';
+    const candidates = document.querySelectorAll(
+      '[data-testid*="model" i], button[aria-label*="model" i], [role="button"][aria-label*="model" i]'
+    );
+    for (const el of candidates) {
+      const txt = (el.textContent || el.getAttribute('aria-label') || '').trim().replace(/\s+/g, ' ');
+      if (txt && txt.length <= 64) {
+        modelName = txt;
+        const col = C.parseColor(getComputedStyle(el).color);
+        if (C.isSaturated(col)) modelAccent = C.rgbToHex(col);
+        break;
+      }
+    }
+    if (!modelName) {
+      const pills = document.querySelectorAll('.surface-composer button, footer button');
+      for (const el of pills) {
+        const txt = (el.textContent || '').trim().replace(/\s+/g, ' ');
+        if (txt && txt.length <= 48 && MODEL_ACCENTS.some(([rx]) => rx.test(txt))) {
+          modelName = txt;
+          break;
+        }
+      }
+    }
+    if (modelName && !modelAccent) {
+      for (const [rx, p, s] of MODEL_ACCENTS) {
+        if (rx.test(modelName)) {
+          modelAccent = p;
+          modelSecondary = s;
+          break;
+        }
+      }
+    }
+    if (!modelAccent && rawPrimary) {
+      const pr = C.parseColor(rawPrimary);
+      if (C.isSaturated(pr)) modelAccent = C.rgbToHex(pr);
+    }
+
+    lastDetected = {
+      hostBg: bgRgb ? C.rgbToHex(bgRgb) : (hostIsLight ? '#f8fafc' : '#0d111c'),
+      hostFg: fgRgb ? C.rgbToHex(fgRgb) : (hostIsLight ? '#0f172a' : '#f1f5f9'),
+      hostIsLight,
+      modelName,
+      modelAccent,
+      modelSecondary,
+      contrastRatio: 0
+    };
+    return lastDetected;
+  }
+
+  function resolvePalette() {
+    const mergedThemes = allThemes();
+    const preset = mergedThemes[config.theme] || THEMES[DEFAULT_THEME] || {};
+    const det = detectHostAndModel();
+    const isLight = config.followHost ? det.hostIsLight : Boolean(preset.isLight);
+    const baseRgb = config.followHost
+      ? (C.parseColor(det.hostBg) || (isLight ? [246, 248, 252] : [13, 17, 28]))
+      : (C.parseColor(`rgb(${preset.overlayRgb || (isLight ? '245, 248, 252' : '13, 17, 28')})`) || [13, 17, 28]);
+    const overrideRgb = config.accentOverride ? C.parseColor(config.accentOverride) : null;
+    const primaryHex = overrideRgb
+      ? C.rgbToHex(overrideRgb)
+      : ((config.followModel && det.modelAccent) ? det.modelAccent : (preset.primary || '#818cf8'));
+    const primaryRgb = C.parseColor(primaryHex) || [129, 140, 248];
+    const secondaryHex = (config.followModel && det.modelSecondary) ? det.modelSecondary : (preset.secondary || '#38bdf8');
+    const secondaryRgb = C.parseColor(secondaryHex) || [56, 189, 248];
+    const rawFg = config.followHost ? det.hostFg : (preset.uiTextColor || (isLight ? '#0f172a' : '#f1f5f9'));
+    const fgRgb = C.parseColor(rawFg);
+    const uiText = C.ensureReadableInk(fgRgb, baseRgb, 4.5);
+    const uiMuted = isLight ? '#475569' : '#94a3b8';
+    lastDetected.contrastRatio = C.contrastRatio(C.parseColor(uiText), baseRgb);
+
+    const glow = C.clamp(Number(config.glowStrength ?? 0.65), 0, 1);
+    const glassA = C.clamp(Number(config.glassAlpha ?? 0.64), 0.15, 0.96);
+    const dimA = C.clamp(Number(config.dimming ?? 0.2), 0, 0.8);
+    return {
+      preset,
+      isLight,
+      baseRgb,
+      primaryHex,
+      primaryRgb,
+      secondaryHex,
+      secondaryRgb,
+      uiText,
+      uiMuted,
+      glow,
+      glassA,
+      dimA,
+      pureBg: config.followHost
+        ? `radial-gradient(ellipse 78% 54% at 16% 12%, ${C.rgba(primaryRgb, 0.14 * glow + 0.04)}, transparent 62%), radial-gradient(ellipse 70% 52% at 86% 88%, ${C.rgba(secondaryRgb, 0.11 * glow + 0.03)}, transparent 62%), linear-gradient(160deg, ${C.rgbToHex(baseRgb)} 0%, ${C.rgba(baseRgb, 0.96)} 100%)`
+        : (preset.pureBg || `linear-gradient(160deg, ${C.rgbToHex(baseRgb)}, #090d16)`)
+    };
+  }
+
+  function mediaUrl(rel) {
+    if (!rel) return '';
+    if (/^(https?:|data:|blob:)/i.test(rel)) return rel;
+    const base = window.__AGY_PRISM_MEDIA_BASE__;
+    return base ? `${base}/${rel.replace(/^\/+/, '')}` : rel;
+  }
+
+  function syncBackgroundLayer(p) {
+    let layer = document.getElementById(BG_LAYER_ID);
+    if (!layer) {
+      layer = document.createElement('div');
+      layer.id = BG_LAYER_ID;
+      document.body.prepend(layer);
+    }
+    const mode = config.wallpaperMode;
+    const imgSrc = mode === 'image' ? mediaUrl(config.customImage || p.preset.wallpaper) : '';
+    const vidSrc = mode === 'video' ? mediaUrl(config.customVideo || p.preset.wallpaperVideo) : '';
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (vidSrc) {
+      let vid = layer.querySelector('video');
+      if (!vid || vid.dataset.src !== vidSrc) {
+        layer.innerHTML = '';
+        vid = document.createElement('video');
+        vid.dataset.src = vidSrc;
+        vid.src = vidSrc;
+        vid.muted = true;
+        vid.loop = true;
+        vid.playsInline = true;
+        vid.autoplay = !reduced;
+        vid.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block;';
+        layer.appendChild(vid);
+        const scrim = document.createElement('div');
+        scrim.className = 'prism-scrim';
+        layer.appendChild(scrim);
+      }
+      if (document.hidden || reduced) vid.pause();
+      else vid.play().catch(() => {});
+      layer.style.backgroundImage = 'none';
+      layer.dataset.ambient = '0';
+    } else if (imgSrc) {
+      if (layer.querySelector('video')) layer.innerHTML = '';
+      if (!layer.querySelector('.prism-scrim')) {
+        const scrim = document.createElement('div');
+        scrim.className = 'prism-scrim';
+        layer.appendChild(scrim);
+      }
+      layer.style.backgroundImage = `url("${cssUrlEscape(imgSrc)}")`;
+      layer.style.backgroundSize = 'cover';
+      layer.style.backgroundPosition = p.preset.bgPosition || 'center center';
+      layer.dataset.ambient = '0';
+    } else {
+      layer.innerHTML = '';
+      layer.style.backgroundImage = p.pureBg;
+      layer.dataset.ambient = config.ambientMotion && !reduced ? '1' : '0';
+    }
+
+    const scrim = layer.querySelector('.prism-scrim');
+    if (scrim) {
+      scrim.style.cssText = `position:absolute;inset:0;pointer-events:none;background:${C.rgba(p.baseRgb, p.dimA)};`;
+    }
+    if (!config.parallax || reduced) {
+      layer.style.transform = '';
+    }
+    syncPrebakedGlass(p, imgSrc);
+  }
+
+  function syncPrebakedGlass(p, imgSrc) {
+    const blur = C.clamp(Number(config.glassBlur ?? 14), 0, 28);
+    let canvas = document.getElementById(GLASS_CANVAS_ID);
+    if (!imgSrc || blur <= 0 || /\.gif(\?|$)/i.test(imgSrc)) {
+      if (canvas) canvas.remove();
+      return;
+    }
+    if (!canvas) {
+      canvas = document.createElement('canvas');
+      canvas.id = GLASS_CANVAS_ID;
+      canvas.style.cssText = 'position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:0.28;';
+      document.body.prepend(canvas);
+    }
+    const w = Math.max(64, Math.round(window.innerWidth / 6));
+    const h = Math.max(64, Math.round(window.innerHeight / 6));
+    if (canvas.width === w && canvas.height === h && canvas.dataset.src === imgSrc && canvas.dataset.blur === String(blur)) {
+      return;
+    }
+    canvas.width = w;
+    canvas.height = h;
+    canvas.dataset.src = imgSrc;
+    canvas.dataset.blur = String(blur);
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.clearRect(0, 0, w, h);
+      ctx.filter = `blur(${Math.max(1, blur / 2)}px)`;
+      ctx.drawImage(img, -12, -12, w + 24, h + 24);
+    };
+    img.src = imgSrc;
+  }
+
+  function syncBrowserHole() {
+    const shell = document.querySelector('.agy-shell');
+    const bg = document.getElementById(BG_LAYER_ID);
+    if (!shell || !bg) return;
+    const hasHole = document.body.dataset.hasBrowserHole === 'true';
+    shell.setAttribute('data-prism-hole-active', hasHole ? '1' : '0');
+    bg.style.clipPath = hasHole
+      ? 'polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, 50% 0, 50% 100%, 100% 100%, 100% 0)'
+      : '';
+  }
+
+  function injectStyle(p) {
+    let el = document.getElementById(STYLE_ID);
+    if (!el) {
+      el = document.createElement('style');
+      el.id = STYLE_ID;
+      (document.head || document.documentElement).appendChild(el);
+    }
+    const borderColor = C.rgba(p.primaryRgb, p.isLight ? 0.2 : 0.24);
+    const cardBg = C.rgba(p.isLight ? [255, 255, 255] : p.baseRgb.map((v) => Math.min(255, v + 8)), Math.min(0.94, p.glassA + 0.06));
+    const modalBg = C.rgba(p.isLight ? [252, 253, 255] : p.baseRgb, 0.97);
+    const modalHeaderBg = C.rgba(p.isLight ? [242, 246, 252] : p.baseRgb.map((v) => Math.min(255, v + 10)), 0.95);
+    const glowShadow = `0 0 ${Math.round(18 + p.glow * 26)}px ${C.rgba(p.primaryRgb, 0.28 * p.glow)}`;
+
+    // Strictly zero live backdrop-filter blur and zero relational parent selectors.
+    el.textContent = `
+      :root {
+        --prism-primary: ${p.primaryHex};
+        --prism-secondary: ${p.secondaryHex};
+        --prism-ui-text: ${p.uiText};
+        --prism-ui-muted: ${p.uiMuted};
+        --prism-border: ${borderColor};
+        --prism-card-bg: ${cardBg};
+        --prism-card-selected-bg: ${C.rgba(p.primaryRgb, p.isLight ? 0.16 : 0.24)};
+        --prism-modal-bg: ${modalBg};
+        --prism-modal-header-bg: ${modalHeaderBg};
+      }
+      #${BG_LAYER_ID} {
+        position: fixed;
+        inset: -12px;
+        z-index: -2;
+        pointer-events: none;
+        overflow: hidden;
+        transition: opacity 0.25s ease, transform 0.18s ease-out;
+        will-change: transform;
+      }
+      #${BG_LAYER_ID}[data-ambient="1"] {
+        background-size: 135% 135%;
+        animation: prism-ambient-drift 20s ease-in-out infinite alternate;
+      }
+      @keyframes prism-ambient-drift {
+        0% { background-position: 0% 0%; }
+        100% { background-position: 100% 100%; }
+      }
+      .agy-shell { background: transparent !important; }
+      .surface-composer,
+      div.relative.flex.flex-col.rounded-lg.border {
+        border-color: ${borderColor} !important;
+        box-shadow: ${glowShadow} !important;
+        transition: border-color 0.2s ease, box-shadow 0.2s ease;
+      }
+      .surface-composer:focus-within {
+        border-color: ${p.primaryHex} !important;
+        box-shadow: 0 0 ${Math.round(22 + p.glow * 30)}px ${C.rgba(p.primaryRgb, 0.42 * p.glow)} !important;
+      }
+      [data-testid="project-selector-trigger"],
+      [aria-label="Select Environment"],
+      [data-testid="branch-pill-trigger"] {
+        background-color: ${C.rgba(p.isLight ? [232, 238, 246] : p.baseRgb.map((v) => Math.min(255, v + 22)), 0.72)} !important;
+        color: ${p.uiText} !important;
+        border-color: ${borderColor} !important;
+      }
+      [data-testid="agent-response"] {
+        background-color: ${C.rgba(p.isLight ? [255, 255, 255] : p.baseRgb, Math.min(0.86, p.glassA + 0.08))};
+        border: 1px solid ${C.rgba(p.primaryRgb, 0.14)};
+        border-radius: 12px;
+      }
+      #${SIDEBAR_BTN_ID} {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        width: calc(100% - 16px);
+        margin: 6px 8px;
+        padding: 7px 10px;
+        border-radius: 8px;
+        border: 1px solid ${borderColor};
+        background: ${C.rgba(p.baseRgb, p.glassA)};
+        color: ${p.uiText};
+        font: 600 12px/1.2 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        cursor: pointer;
+        transition: background 0.15s ease, border-color 0.15s ease;
+      }
+      #${SIDEBAR_BTN_ID}:hover {
+        background: ${C.rgba(p.primaryRgb, 0.18)};
+        border-color: ${p.primaryHex};
+      }
+      #${SIDEBAR_BTN_ID} .prism-sw {
+        width: 9px;
+        height: 9px;
+        border-radius: 999px;
+        background: ${p.primaryHex};
+        box-shadow: 0 0 8px ${p.primaryHex};
+        flex: none;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #${BG_LAYER_ID},
+        #${BG_LAYER_ID}[data-ambient="1"],
+        .surface-composer,
+        #${SIDEBAR_BTN_ID} {
+          animation: none !important;
+          transition: none !important;
+        }
+      }
+    `;
+  }
+
+  function ensureSidebarTrigger() {
+    if (document.getElementById(SIDEBAR_BTN_ID)) return;
+    const nav = document.querySelector('aside, nav[aria-label], [data-testid="sidebar"]');
+    if (!nav) return;
+    const btn = document.createElement('button');
+    btn.id = SIDEBAR_BTN_ID;
+    btn.type = 'button';
+    btn.innerHTML = `<span class="prism-sw"></span><span>Prism Studio</span>`;
+    btn.title = 'Open AGY Prism Theme Studio (Ctrl+Shift+T)';
+    btn.addEventListener('click', () => openStudio());
+    nav.appendChild(btn);
+  }
+
+  function persistConfig() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(config)); } catch (_) {}
+    if (typeof window.agyPrismSaveConfig === 'function') {
+      try { window.agyPrismSaveConfig(JSON.stringify(config)); } catch (_) {}
+    }
+  }
+
+  function applyAll() {
+    const p = resolvePalette();
+    injectStyle(p);
+    syncBackgroundLayer(p);
+    syncBrowserHole();
+    ensureSidebarTrigger();
+    if (!companionCtrl && window.__AGY_PRISM_COMPANIONS__) {
+      companionCtrl = window.__AGY_PRISM_COMPANIONS__.createController((x, y) => {
+        updateConfig({ companion: { ...config.companion, x, y } }, true);
+      });
+    }
+    if (companionCtrl) companionCtrl.apply(config.companion, p.primaryHex);
+  }
+
+  function scheduleRefresh() {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(applyAll, 140);
+  }
+
+  function pushHistory() {
+    undoStack.push(cloneCfg(config));
+    if (undoStack.length > MAX_HISTORY) undoStack.shift();
+    redoStack = [];
+  }
+
+  function updateConfig(patch, skipHistory) {
+    if (!patch || typeof patch !== 'object') return;
+    if (!skipHistory) pushHistory();
+    config = sanitizeConfig({
+      ...config,
+      ...patch,
+      companion: patch.companion ? { ...config.companion, ...patch.companion } : config.companion,
+      customPresets: patch.customPresets !== undefined ? patch.customPresets : config.customPresets
+    });
+    persistConfig();
+    applyAll();
+  }
+
+  function undo() {
+    if (!undoStack.length) return false;
+    redoStack.push(cloneCfg(config));
+    config = undoStack.pop();
+    persistConfig();
+    applyAll();
+    return true;
+  }
+
+  function redo() {
+    if (!redoStack.length) return false;
+    undoStack.push(cloneCfg(config));
+    config = redoStack.pop();
+    persistConfig();
+    applyAll();
+    return true;
+  }
+
+  function resetConfig() {
+    pushHistory();
+    config = defaultConfig();
+    persistConfig();
+    applyAll();
+  }
+
+  function openStudio() {
+    if (window.__AGY_PRISM_STUDIO__) {
+      window.__AGY_PRISM_STUDIO__.open({
+        getState: () => cloneCfg(config),
+        getThemes: () => allThemes(),
+        getDetected: () => lastDetected,
+        getActiveAccent: () => resolvePalette().primaryHex,
+        canUndo: () => undoStack.length > 0,
+        canRedo: () => redoStack.length > 0,
+        undo,
+        redo,
+        updateConfig,
+        resetConfig,
+        previewCompanionState: (st) => companionCtrl && companionCtrl.previewState(st)
+      });
+    }
+  }
+
+  function onPointerMove(e) {
+    if (!config.parallax || document.hidden) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const minInterval = Math.max(16, Math.round(1000 / Math.max(10, Math.min(60, Number(config.targetFps || 30)))));
+    const now = performance.now();
+    if (now - lastParallaxMs < minInterval) return;
+    lastParallaxMs = now;
+    if (parallaxRaf) cancelAnimationFrame(parallaxRaf);
+    const nx = (e.clientX / Math.max(1, window.innerWidth) - 0.5) * -10;
+    const ny = (e.clientY / Math.max(1, window.innerHeight) - 0.5) * -10;
+    parallaxRaf = requestAnimationFrame(() => {
+      const layer = document.getElementById(BG_LAYER_ID);
+      if (layer) layer.style.transform = `translate3d(${nx.toFixed(1)}px, ${ny.toFixed(1)}px, 0)`;
+    });
+  }
+
+  function onKeydown(e) {
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 't') {
+      e.preventDefault();
+      openStudio();
+    }
+  }
+
+  function onVisibility() {
+    const vid = document.querySelector(`#${BG_LAYER_ID} video`);
+    if (vid) {
+      if (document.hidden) vid.pause();
+      else vid.play().catch(() => {});
+    }
+  }
+
+  function destroy() {
+    clearTimeout(debounceTimer);
+    if (parallaxRaf) cancelAnimationFrame(parallaxRaf);
+    if (hostObserver) hostObserver.disconnect();
+    if (holeObserver) holeObserver.disconnect();
+    if (resizeObserver) resizeObserver.disconnect();
+    window.removeEventListener('keydown', onKeydown);
+    window.removeEventListener('pointermove', onPointerMove);
+    document.removeEventListener('visibilitychange', onVisibility);
+    if (companionCtrl) companionCtrl.destroy();
+    [STYLE_ID, BG_LAYER_ID, GLASS_CANVAS_ID, SIDEBAR_BTN_ID, 'agy-prism-studio-backdrop', 'agy-prism-studio-css'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.remove();
+    });
+    const shell = document.querySelector('.agy-shell');
+    if (shell) shell.removeAttribute('data-prism-hole-active');
+  }
+
+  function start() {
+    applyAll();
+    window.addEventListener('keydown', onKeydown);
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
+    document.addEventListener('visibilitychange', onVisibility);
+    if (typeof MutationObserver === 'function') {
+      holeObserver = new MutationObserver(() => syncBrowserHole());
+      holeObserver.observe(document.body, { attributes: true, attributeFilter: ['data-has-browser-hole'] });
+      hostObserver = new MutationObserver(() => scheduleRefresh());
+      hostObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style', 'data-theme'] });
+    }
+    if (typeof ResizeObserver === 'function') {
+      resizeObserver = new ResizeObserver(() => scheduleRefresh());
+      resizeObserver.observe(document.documentElement);
+    }
+  }
+
+  window.__AGY_PRISM__ = {
+    version: BUILD_VER,
+    openStudio,
+    applyAll,
+    updateConfig,
+    sanitizeConfig,
+    undo,
+    redo,
+    resetConfig,
+    getConfig: () => config,
+    getDetected: () => lastDetected,
+    destroy
+  };
+  window.__AGY_PRISM_REMOVE__ = destroy;
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', start, { once: true });
+  } else {
+    start();
+  }
+})();

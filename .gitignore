@@ -1,0 +1,12 @@
+/target/
+/dist/
+prism-config.json
+prism-config.json.bak
+*.tmp
+daemon.log
+daemon.log.old
+daemon.pid
+.DS_Store
+Thumbs.db
+themes/user-media/*
+!themes/user-media/.gitkeep

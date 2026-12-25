@@ -1,0 +1,21 @@
+{
+  "id": "prism-linen",
+  "label": "Prism Linen",
+  "mode": "light",
+  "seeds": {
+    "background": "#faf6f0",
+    "foreground": "#1c1917",
+    "primary": "#c2410c",
+    "primaryForeground": "#ffffff",
+    "codeForeground": "#0f766e",
+    "sidebar": "#f4ede3",
+    "card": "#ffffff",
+    "homeGlow": "#c2410c1f",
+    "border": "#78563829",
+    "cardBorder": "#78563821",
+    "link": "#0f766e",
+    "success": "#15803d",
+    "warning": "#b45309",
+    "error": "#b91c1c"
+  }
+}

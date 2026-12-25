@@ -1,0 +1,28 @@
+{
+  "id": "prism-aurora",
+  "label": "Prism Aurora",
+  "mode": "dark",
+  "seeds": {
+    "background": "#061016",
+    "foreground": "#ecfeff",
+    "primary": "#2dd4bf",
+    "primaryForeground": "#042f2e",
+    "codeForeground": "#7dd3fc",
+    "sidebar": "#08161f",
+    "card": "#0b1e29",
+    "homeGlow": "#2dd4bf2e",
+    "border": "#2dd4bf29",
+    "cardBorder": "#2dd4bf24",
+    "link": "#38bdf8",
+    "success": "#34d399",
+    "warning": "#fbbf24",
+    "error": "#fb7185"
+  },
+  "wallpapers": {
+    "home": {
+      "src": "assets/aurora-dark.svg",
+      "rendering": "auto",
+      "opacity": 0.92
+    }
+  }
+}
