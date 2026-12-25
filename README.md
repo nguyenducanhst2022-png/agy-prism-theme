@@ -34,6 +34,16 @@ Cross-platform adaptive theme engine, Studio 2.0 UI, authenticated local video/G
 bash scripts/install-unix.sh install
 ```
 ```bash
+# No-Rust quick start: build JS payload & standalone Studio menu
+node scripts/build-payload.mjs
+# Open dist/studio-menu.html in browser, or inject live into running Antigravity Desktop (CDP):
+node scripts/inject-live.mjs --open-menu
+```
+```powershell
+# Official zero-daemon theme plugin (Windows)
+Copy-Item -Recurse plugin "$env:USERPROFILE\.gemini\config\plugins\agy-prism-themes"
+```
+```bash
 # Tests
 node --test tests/engine.test.mjs
 cargo fmt --check
@@ -41,6 +51,12 @@ cargo clippy --all-targets --all-features -- -D warnings
 cargo test --all-targets
 cargo build --release
 ```
+
+## Live Verification Snapshot
+- **JS unit & invariant tests:** `PASS` (`11/11`, `node --test tests/engine.test.mjs`).
+- **Standalone payload build:** `PASS` (`93,561 bytes`, 7 themes, `:has=0`, `liveBlur=0`).
+- **Live Antigravity Desktop CDP injection (`Windows 11`):** `PASS` (`themeActive=true`, `studioModalOpen=true`, `shellFound=true`, `composerFound=true`, `hasCount=0`, `liveBlur=false`, `companionActive=false`).
+- **Known issue:** Sidebar trigger button selector (`aside, nav[aria-label], [data-testid="sidebar"]`) did not match the current Antigravity Desktop build (`sidebarFound=false`); reopen Studio anytime with **`Ctrl+Shift+T`** (`Cmd+Shift+T` on macOS).
 
 ## Documentation
 - [ARCHITECTURE.md](ARCHITECTURE.md)

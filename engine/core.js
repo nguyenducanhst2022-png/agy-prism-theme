@@ -423,29 +423,30 @@
       #${SIDEBAR_BTN_ID} {
         display: flex;
         align-items: center;
-        gap: 8px;
-        width: calc(100% - 16px);
-        margin: 6px 8px;
-        padding: 7px 10px;
+        justify-content: flex-start;
+        gap: 6px;
+        width: 100%;
+        height: 32px;
+        margin: 0;
+        padding: 4px 10px;
         border-radius: 8px;
-        border: 1px solid ${borderColor};
-        background: ${C.rgba(p.baseRgb, p.glassA)};
+        border: none;
+        background: transparent;
         color: ${p.uiText};
-        font: 600 12px/1.2 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        font: 400 13px/1.2 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
         cursor: pointer;
-        transition: background 0.15s ease, border-color 0.15s ease;
+        opacity: 0.88;
+        transition: background-color 150ms ease, opacity 150ms ease;
       }
       #${SIDEBAR_BTN_ID}:hover {
-        background: ${C.rgba(p.primaryRgb, 0.18)};
-        border-color: ${p.primaryHex};
+        background-color: ${p.isLight ? 'rgba(15, 23, 42, 0.06)' : 'rgba(148, 163, 184, 0.14)'};
+        opacity: 1;
       }
-      #${SIDEBAR_BTN_ID} .prism-sw {
-        width: 9px;
-        height: 9px;
-        border-radius: 999px;
-        background: ${p.primaryHex};
-        box-shadow: 0 0 8px ${p.primaryHex};
+      #${SIDEBAR_BTN_ID} svg {
+        width: 16px;
+        height: 16px;
         flex: none;
+        color: ${p.primaryHex};
       }
       @media (prefers-reduced-motion: reduce) {
         #${BG_LAYER_ID},
@@ -459,15 +460,32 @@
     `;
   }
 
+  function findSidebarContainer() {
+    const autoBtn = document.querySelector('[data-testid="automations-button"]');
+    if (autoBtn && autoBtn.parentElement) return autoBtn.parentElement;
+    const pluginsBtn = document.querySelector('[data-testid="plugins-button"]');
+    if (pluginsBtn && pluginsBtn.parentElement && pluginsBtn.parentElement.parentElement) {
+      return pluginsBtn.parentElement.parentElement;
+    }
+    const mgmtBtn = document.querySelector('[data-testid="agy-management-trigger"]');
+    if (mgmtBtn && mgmtBtn.parentElement && mgmtBtn.parentElement.parentElement) {
+      return mgmtBtn.parentElement.parentElement;
+    }
+    return document.querySelector('aside, nav[aria-label], [data-testid="sidebar"]');
+  }
+
   function ensureSidebarTrigger() {
-    if (document.getElementById(SIDEBAR_BTN_ID)) return;
-    const nav = document.querySelector('aside, nav[aria-label], [data-testid="sidebar"]');
+    const existing = document.getElementById(SIDEBAR_BTN_ID);
+    const nav = findSidebarContainer();
     if (!nav) return;
+    if (existing && nav.contains(existing)) return;
+    if (existing) existing.remove();
     const btn = document.createElement('button');
     btn.id = SIDEBAR_BTN_ID;
     btn.type = 'button';
-    btn.innerHTML = `<span class="prism-sw"></span><span>Prism Studio</span>`;
+    btn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3L3 19h18L12 3z"/><path d="M12 3v16"/><path d="M7.5 11.5L16.5 11.5"/></svg><span>Prism Studio</span>`;
     btn.title = 'Open AGY Prism Theme Studio (Ctrl+Shift+T)';
+    btn.setAttribute('aria-label', 'Prism Studio');
     btn.addEventListener('click', () => openStudio());
     nav.appendChild(btn);
   }
