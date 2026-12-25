@@ -162,6 +162,13 @@ const html = `<!doctype html>
 
 const menuPath = path.join(distDir, 'studio-menu.html');
 fs.writeFileSync(menuPath, html, 'utf8');
+
+const sidecarDistDir = path.join(root, 'plugin', 'sidecars', 'prism-studio', 'dist');
+fs.mkdirSync(sidecarDistDir, { recursive: true });
+fs.writeFileSync(path.join(sidecarDistDir, 'theme-payload.js'), bundle, 'utf8');
+fs.writeFileSync(path.join(sidecarDistDir, 'studio-menu.html'), html, 'utf8');
+
 console.log(`PASS build-payload: ${bundle.length} bytes, ${Object.keys(themes).length} themes (:has=${hasCount}, liveBlur=${liveBlur})`);
 console.log(`Wrote ${payloadPath}`);
 console.log(`Wrote ${menuPath}`);
+console.log(`Synced sidecar dist -> ${sidecarDistDir}`);

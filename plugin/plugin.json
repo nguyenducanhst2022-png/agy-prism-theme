@@ -1,4 +1,7 @@
 {
   "name": "agy-prism-themes",
-  "description": "Polished dark and light adaptive themes for Antigravity with subtle SVG wallpapers (paired with the AGY Prism Theme engine)."
+  "displayName": "AGY Prism",
+  "version": "3.0.0",
+  "description": "AGY Prism 3.0 adaptive themes, Command Center sidecar, visual profiles, automation, and subtle SVG wallpapers for Antigravity.",
+  "logo": "assets/aurora-dark.svg"
 }
