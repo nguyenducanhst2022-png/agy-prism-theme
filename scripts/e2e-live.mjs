@@ -73,6 +73,27 @@ async function evalJs(expression) {
   return r.result?.value;
 }
 
+const takeShots = !process.argv.includes('--no-shots');
+const shotsDir = path.join(root, 'docs', 'images', 'e2e');
+if (takeShots) fs.mkdirSync(shotsDir, { recursive: true });
+
+async function capture(name) {
+  if (!takeShots) return;
+  await new Promise((r) => setTimeout(r, 180));
+  const res = await rpc('Page.captureScreenshot', { format: 'png' });
+  const file = path.join(shotsDir, name);
+  fs.writeFileSync(file, Buffer.from(res.data, 'base64'));
+  console.log(`  SHOT -> ${path.relative(root, file)}`);
+}
+
+async function openTab(label) {
+  await evalJs(`(() => {
+    const btn = [...document.querySelectorAll('#agy-prism-studio .ps-tab')].find(t => t.textContent.trim() === ${JSON.stringify(label)});
+    if (btn) btn.click();
+    return Boolean(btn);
+  })()`);
+}
+
 await rpc('Runtime.enable');
 
 // Ensure latest payload is mounted
@@ -129,6 +150,7 @@ try {
       'Dashboard', 'Themes', 'Profiles', 'Color & Glass',
       'Wallpaper', 'Companions', 'Automation', 'Performance', 'System'
     ]);
+    await capture('01-dashboard.png');
   });
 
   await step('T3 Click through all 9 tabs with aria-selected state', async () => {
@@ -163,6 +185,8 @@ try {
     })()`);
     assert.equal(r.aurora, '#2dd4bf');
     assert.equal(r.frost, '#0284c7');
+    await openTab('Themes');
+    await capture('02-theme-frost.png');
   });
 
   await step('T5 Visual Profiles & ECO/QUALITY performance caps', async () => {
@@ -184,6 +208,8 @@ try {
     assert.equal(r.fParallax, false);
     assert.equal(r.fAutoplay, false);
     assert.equal(r.fTheme, 'Prism Obsidian');
+    await openTab('Profiles');
+    await capture('03-profiles.png');
   });
 
   await step('T6 Undo / Redo reverts and re-applies live config', async () => {
@@ -218,18 +244,23 @@ try {
     })()`);
     assert.equal(r.hasBgImage, true);
     assert.equal(r.vidStillPresent, false);
+    await openTab('Wallpaper');
+    await capture('04-video-fallback.png');
   });
 
   await step('T8 Companion enable, FSM preview, and clean destroy', async () => {
     const r = await evalJs(`(() => {
       window.__AGY_PRISM__.updateConfig({ companion: { enabled: true, id: 'mochi-cat', scale: 1.1, opacity: 0.9 } });
-      const existsOn = Boolean(document.getElementById('agy-prism-companion'));
-      window.__AGY_PRISM__.updateConfig({ companion: { enabled: false, id: 'mochi-cat' } });
-      const existsOff = Boolean(document.getElementById('agy-prism-companion'));
-      return { existsOn, existsOff };
+      return Boolean(document.getElementById('agy-prism-companion'));
     })()`);
-    assert.equal(r.existsOn, true);
-    assert.equal(r.existsOff, false);
+    assert.equal(r, true);
+    await openTab('Companions');
+    await capture('05-companion-mochi.png');
+    const existsOff = await evalJs(`(() => {
+      window.__AGY_PRISM__.updateConfig({ companion: { enabled: false, id: 'mochi-cat' } });
+      return Boolean(document.getElementById('agy-prism-companion'));
+    })()`);
+    assert.equal(existsOff, false);
   });
 
   await step('T9 Automation rule evaluation records execution history', async () => {
@@ -254,6 +285,8 @@ try {
     assert.equal(r.ruleId, 'e2e-rule');
     assert.equal(r.profile, 'aurora-creative');
     assert.ok(r.histLen >= 1);
+    await openTab('Automation');
+    await capture('06-automation.png');
   });
 
   await step('T10 Package validator rejects code & traversal', async () => {
