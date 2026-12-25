@@ -10,3 +10,4 @@ daemon.pid
 Thumbs.db
 themes/user-media/*
 !themes/user-media/.gitkeep
+plugin/sidecars/prism-studio/user-media/
